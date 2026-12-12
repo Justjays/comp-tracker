@@ -210,7 +210,7 @@ function statsHtml() {
   const under = skills.filter(x => x.level < x.goal).length;
   const finished = s.quests.filter(q => q.status === "COMPLETED").length;
   return `<div class="statline"><div><strong>${finished}</strong><span>of ${s.quests.length} quests</span></div>${s.qp ? `<div><strong>${s.qp}</strong><span>of ${s.qpMax} quest points</span></div>` : ""}${master ? `<div><strong>${under}</strong><span>${under === 1 ? "skill" : "skills"} below your comp target</span></div>` : ""}</div>
-  <div class="skills">${skills.map(x => `<div class="${x.level < x.goal ? "short" : ""}"><span>${x.n[0].toUpperCase() + x.n.slice(1)}</span><b>${x.level}${x.level < x.goal ? ` <small>of ${x.goal}</small>` : ""}</b></div>`).join("")}</div>`;
+  <div class="skills">${skills.map(x => `<div class="skill ${x.level < x.goal ? "short" : ""}"><span>${x.n[0].toUpperCase() + x.n.slice(1)}</span><b>${x.level}</b>${x.goal ? ` <small>/ ${x.goal}</small><i><em style="width:${Math.min(100, 100 * x.level / x.goal)}%"></em></i>` : ""}</div>`).join("")}</div>`;
 }
 
 /* Comp skill targets come from the wiki's Master Skiller page. */
@@ -229,37 +229,54 @@ function progress(key, p) {
   const done = items.filter(r => isDone(r, p)).length;
   return { done, total: items.length, pct: Math.floor(100 * done / items.length) };
 }
+/* Tab icons and cape art are drawn here; no game artwork is used. */
+const ICONS = {
+  home: '<path d="M3 11 12 3l9 8M6 10v10h12V10M10 20v-6h4v6"/>',
+  comp: '<path d="M8 4q4 2 8 0l4 16q-4-2-8 1-4-3-8-1z"/>',
+  trim: '<path d="M8 4q4 2 8 0l4 16q-4-2-8 1-4-3-8-1zM9 8q3 1 6 0l2 9q-2-1-5 1-3-2-5-1z"/>',
+  mqc: '<path d="M12 3l2.6 5.6 6 .7-4.500 4.100 1.200 6-5.300-3-5.300 3 1.200-6L3.400 9.300l6-.7z"/>',
+  wiki: '<path d="M12 6q-4-3-9-1v14q5-2 9 1 4-3 9-1V5q-5-2-9 1zm0 0v14"/>'
+};
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 function drawNav() {
   const p = playerInfo();
   const tabs = [["home", "Home"], ...Object.entries(LISTS).map(([k, l]) => [k, l.name, progress(k, p).pct + "%"]), ["wiki", "Wiki"]];
-  $("#nav").innerHTML = `<div class="brand">Comp Tracker</div>` + tabs.map(([k, n, x]) => `<button data-view="${k}" data-tone="${k}" class="${view === k ? "on" : ""}" ${view === k ? 'aria-current="page"' : ""}><i></i><span>${n}</span><em>${x || ""}</em></button>`).join("");
+  $("#nav").innerHTML = `<div class="brand">Comp Tracker</div>` + tabs.map(([k, n, x]) => `<button data-view="${k}" data-tone="${k}" class="${view === k ? "on" : ""}" ${view === k ? 'aria-current="page"' : ""}>${icon(k)}<span>${n}</span><em>${x || ""}</em></button>`).join("");
 }
-/* A cape that fills from the hem up as you finish requirements. */
+/* A cape on its stand. The cloth takes its colour from the hem up as you finish requirements. */
+const CLOTH = { comp: ["#8a63d2", "#3d2474"], trim: ["#c23b36", "#641412"], mqc: ["#2597b8", "#0d4357"] };
 function cape(key, pct) {
-  const shape = "M38 14 Q60 26 82 14 C90 52 104 98 112 140 Q94 132 78 146 Q60 134 42 146 Q26 132 8 140 C16 98 30 52 38 14 Z";
-  const top = 146 - 132 * pct / 100;
-  return `<svg class="cape" viewBox="0 0 120 156" role="img" aria-label="${pct}% complete"><clipPath id="c-${key}"><path d="${shape}"/></clipPath><path class="cape-back" d="${shape}"/><rect class="cape-fill" x="0" y="${top}" width="120" height="${156 - top}" clip-path="url(#c-${key})"/><path class="cape-edge" d="${shape}"/><circle class="cape-edge" cx="38" cy="13" r="4"/><circle class="cape-edge" cx="82" cy="13" r="4"/></svg>`;
+  const shape = "M56 34 Q80 46 104 34 C116 70 134 136 150 186 Q136 180 124 192 Q112 180 98 196 Q80 182 62 196 Q48 180 36 192 Q24 180 10 186 C26 136 44 70 56 34 Z";
+  const [light, dark] = CLOTH[key], edge = key === "trim" ? "#f3cf6b" : "#b9a27a", top = 196 - 164 * pct / 100;
+  return `<svg class="cape" viewBox="0 0 160 206" role="img" aria-label="${pct}% complete">
+  <defs><clipPath id="c-${key}"><path d="${shape}"/></clipPath><linearGradient id="g-${key}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>
+  <path d="M30 26h100" stroke="#6b5330" stroke-width="6" stroke-linecap="round"/><path d="M80 6v22" stroke="#6b5330" stroke-width="5"/>
+  <path d="${shape}" fill="#22323a"/><g clip-path="url(#c-${key})"><rect y="${top}" width="160" height="${206 - top}" fill="url(#g-${key})"/>${pct > 0 && pct < 100 ? `<rect y="${top}" width="160" height="2" fill="#f4d24e"/>` : ""}
+  <g fill="none" stroke="#000" stroke-width="7" opacity=".28"><path d="M66 46Q58 120 40 194"/><path d="M80 50V190"/><path d="M94 46Q102 120 120 194"/></g>
+  <g fill="none" stroke="#fff" stroke-width="3" opacity=".1"><path d="M72 48Q68 120 54 190"/><path d="M88 48Q92 120 106 190"/></g></g>
+  <path d="${shape}" fill="none" stroke="${edge}" stroke-width="${key === "trim" ? 6 : 2.5}" stroke-linejoin="round"/>
+  <path d="M56 34Q80 50 104 34" fill="none" stroke="${edge}" stroke-width="3"/><circle cx="56" cy="34" r="7" fill="#e3bd6f" stroke="#4a3310" stroke-width="2"/><circle cx="104" cy="34" r="7" fill="#e3bd6f" stroke="#4a3310" stroke-width="2"/></svg>`;
 }
 function home() {
   const p = playerInfo();
-  return `<h1>Your capes</h1>
+  return `<section class="standwin"><h2>Your capes</h2>
   <div class="capes">${Object.entries(LISTS).map(([k, l]) => {
     const g = progress(k, p), err = lists[k] && lists[k].error;
     return `<button class="capecard" data-view="${k}" data-tone="${k}">${cape(k, g.pct)}<span class="pct">${g.pct}%</span><b>${l.name}</b><span class="count">${err ? esc(err) : g.total ? `${g.total - g.done} left of ${g.total}` : "Loading…"}</span></button>`;
-  }).join("")}</div>
-  <div class="card import" data-tone="home"><h2>Import completed achievements</h2>
+  }).join("")}</div></section>
+  <div class="duo"><div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
+  <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div>
+  <div class="side"><div class="card import"><h2>Import completed achievements</h2>
   <p class="muted small">Jagex doesn't share achievements. Open a wiki list, press Look up, then click your “Send to tracker” bookmark.</p>
   <form class="row" id="importForm"><input type="text" id="code" placeholder="Paste code here" aria-label="Import code"><button class="btn primary">Import</button><button class="btn" type="button" data-act="bookmark">Get the bookmark</button></form>
   <p class="small">Wiki lists: ${Object.values(LISTS).map(l => `<a href="https://runescape.wiki/w/${encodeURIComponent(l.page.replace(/ /g, "_"))}" target="_blank" rel="noopener noreferrer">${l.name}</a>`).join(", ")}</p><p class="muted small" id="importMsg"></p></div>
-  <div class="duo"><div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
-  <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div>
   ${syncCard()}
-  <div class="card" data-tone="library"><h2>Offline library</h2><p class="muted small" style="margin-top:0">Pages you read are saved and searchable without internet.</p><div class="row"><button class="btn primary" data-act="saveAll">Save all guides</button><button class="btn" data-act="refresh">Refresh lists</button></div><p class="muted small" id="saveMsg"></p></div></div>`;
+  <div class="card" data-tone="library"><h2>Offline library</h2><p class="muted small" style="margin-top:0">Pages you read are saved and searchable without internet.</p><div class="row"><button class="btn primary" data-act="saveAll">Save all guides</button><button class="btn" data-act="refresh">Refresh lists</button></div><p class="muted small" id="saveMsg"></p></div></div></div>`;
 }
 function reqCard(r, p) {
   const m = missing(r, p), done = isDone(r, p);
   const pill = done || !m ? "" : m.count ? `<span class="pill miss">${m.count} missing</span>` : (r.skills.length || r.quests.length) ? `<span class="pill ready">Levels and quests met</span>` : "";
-  return `<details class="drow ${done ? "done" : ""}" data-req="${r.id}" ${openReqs.has(r.id) ? "open" : ""}>
+  return `<details class="drow ${done ? "done" : partsOf(r).some(x => partDone(r, x, p)) ? "started" : ""}" data-req="${r.id}" ${openReqs.has(r.id) ? "open" : ""}>
   <summary><input type="checkbox" data-tick="${r.id}" ${done ? "checked" : ""} aria-label="Done: ${esc(r.name)}"><span><b>${esc(r.name)}</b><span class="muted small">${esc(r.sub)}</span> ${pill}${done || partsOf(r).length < 2 ? "" : `<span class="pill count">${partsOf(r).filter(x => !partDone(r, x, p)).length} parts left</span>`}</span></summary>
   <div class="d-body"><p style="margin-top:0">${esc(r.desc)}</p>
   ${m && m.skills.length ? `<p class="small"><span class="pill miss">Levels</span> ${m.skills.map(esc).join(", ")}</p>` : ""}
@@ -280,12 +297,12 @@ function listCards(key) {
       (filter === "all" || (!isDone(r, p) && (filter !== "ready" || (p && r.reqHtml && !missing(r, p).count)))));
     if (!shown.length) return "";
     const done = all.filter(r => isDone(r, p)).length, id = key + ":" + cat;
-    return `<details class="drow cat t${index % 6}" data-cat="${esc(id)}" ${openCats.has(id) || q ? "open" : ""}><summary><h2>${esc(cat)}</h2><div class="left"><strong>${all.length - done}</strong> left of ${all.length}</div><div class="bar"><i style="width:${100 * done / all.length}%"></i></div></summary><div class="d-body reqs">${shown.map(r => reqCard(r, p)).join("")}</div></details>`;
+    return `<details class="drow cat" data-cat="${esc(id)}" ${openCats.has(id) || q ? "open" : ""}><summary><h2>${esc(cat)}</h2><div class="left"><strong>${all.length - done}</strong> left of ${all.length}</div><div class="bar"><i style="width:${100 * done / all.length}%"></i></div></summary><div class="d-body reqs">${shown.map(r => reqCard(r, p)).join("")}</div></details>`;
   }).join("") || `<p class="muted">Nothing matches.</p>`}</div>`;
 }
 function listView(key) {
   return `<h1 data-tone="${key}">${LISTS[key].name} cape</h1><div class="row tools" data-tone="${key}"><input type="search" id="find" placeholder="Search requirements" value="${esc(find)}">
-  ${[["todo", "To do"], ["ready", "Ready now"], ["all", "All"]].map(([k, n]) => `<button class="btn ${filter === k ? "primary" : ""}" data-filter="${k}" aria-pressed="${filter === k}">${n}</button>`).join("")}</div><div id="cards">${listCards(key)}</div>`;
+  ${[["todo", "To do"], ["ready", "Ready now"], ["all", "All"]].map(([k, n]) => `<button class="btn ${filter === k ? "primary" : ""}" data-filter="${k}" aria-pressed="${filter === k}">${n}</button>`).join("")}</div><p class="legend"><span>Not started</span><span>Started</span><span>Complete</span></p><div id="cards">${listCards(key)}</div>`;
 }
 let wikiHtml = "", wikiTitle = "", wikiQuery = "", history_ = [];
 function wikiView() {

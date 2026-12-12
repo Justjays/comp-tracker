@@ -123,7 +123,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sync
 
 function syncCard() {
   const on = !!store.get("key");
-  return `<div class="card" data-tone="char"><h2>Your devices</h2>
+  return `<div class="card"><h2>Your devices</h2>
   <p class="muted small" style="margin-top:0">${on ? "Sync is on. Open the link on another device to see the same progress there. Keep it to yourself." : "Turn on sync to see the same progress on your computer and phone."}</p>
   <div class="row">${on ? `<button class="btn primary" data-sync="link">Copy device link</button>` : `<button class="btn primary" data-sync="on">Turn on sync</button>`}
   <label class="btn">Bring over Mac progress<input type="file" id="oldFile" accept=".json" hidden></label></div>
