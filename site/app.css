@@ -241,3 +241,81 @@ html.no-vt #drawer[open]{animation-name:sheetup} @keyframes sheetup{from{transfo
 @media(prefers-reduced-motion:reduce){.capecard,.req,.capecard .cape,.x{transition:none} .capecard:hover::before{animation:none} .intro .capecard{animation:none}}
 /* Window title bars carry their own background, so their text is solid gold instead of gilded. */
 .card>h2,.standwin>h2{-webkit-background-clip:border-box;background-clip:border-box;color:#f0cf83;filter:none;text-shadow:0 2px 0 #000}
+
+/* ===== Graphite and gold: charcoal panels, one gold accent, clean edges. Overrides everything above. ===== */
+:root{--bg:#0a0a0a;--stone:#151515;--slot:#1b1b1b;--raise:#222;--line:#2a2a2a;--ink:#ededed;--muted:#9a9a9a;--gold:#d9b45a;--gold-hi:#e8c877;--purple:var(--gold);--bronze:#2a2a2a;
+--green:#5fbf6a;--yellow:#e6c04f;--red:#e0675a}
+html{font-size:clamp(16px,calc(.55vw + 8.5px),24px)}
+body{background:var(--bg);font-family:ui-sans-serif,"SF Pro Text","Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;letter-spacing:-.005em}
+a{color:var(--gold)}
+::selection{background:#d9b45a44}
+:focus-visible{outline:2px solid var(--gold)}
+h1,h2,.brand,.capecard b,.dtitle,.pct,.status,.statline strong,.ring.big b,.dsec h3{font-family:inherit;background:none;-webkit-background-clip:border-box;background-clip:border-box;filter:none;text-shadow:none;letter-spacing:-.02em}
+h1,.dtitle{color:var(--ink);font-weight:700} h2,.brand,.capecard b{color:var(--ink);font-weight:650}
+.brand{color:var(--gold)}
+.card::after,.standwin::after,details.cat::after{display:none}
+.card,details.drow.cat,.standwin{border:1px solid var(--line);border-radius:12px;background:var(--stone);box-shadow:none}
+.card>h2,.standwin>h2{background:none;border-bottom:1px solid var(--line);color:var(--ink);font-size:1rem;box-shadow:none}
+.cat>summary{background:none;box-shadow:none;border-bottom:1px solid transparent}
+.cat[open]>summary{box-shadow:none;border-bottom-color:var(--line)}
+.cat>summary:hover{background:#1a1a1a}
+nav{background:#0a0a0acc;backdrop-filter:blur(10px);border-bottom:1px solid var(--line);box-shadow:none}
+nav button{border:0;border-radius:8px;background:none;box-shadow:none;color:var(--muted)}
+nav button svg{color:currentColor}
+nav button:hover{background:#1b1b1b;color:var(--ink)}
+nav button.on{background:#1f1f1f;color:var(--ink);box-shadow:inset 0 -2px 0 var(--gold)}
+nav button.on svg{color:var(--gold)}
+.btn{border:1px solid #333;border-radius:8px;background:#1f1f1f;box-shadow:none;text-shadow:none;color:var(--ink)}
+.btn:hover{border-color:#4a4a4a;filter:none;background:#262626}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:#1a1405;box-shadow:none}
+.btn.primary:hover{background:var(--gold-hi)}
+input[type=text],input[type=search],#drawer textarea,#drawer input[type=text]{background:#111;border:1px solid #2e2e2e;border-radius:8px}
+input:focus,#drawer textarea:focus{border-color:var(--gold)}
+/* capes */
+.capecard{background:#1a1a1a;border:1px solid var(--line);border-radius:10px}
+.capecard:hover{border-color:#3a3a3a;box-shadow:0 12px 28px -16px #000;transform:translateY(-3px)}
+.capecard::before{display:none}
+.pct{color:var(--gold);font-weight:750}
+.count,.credit{color:var(--muted)}
+/* meters: plain gold */
+.bar,.skill i{height:.4rem;border:0;box-shadow:none;background:#2a2a2a;border-radius:99px}
+.bar i,.skill i em{background:var(--gold);border-radius:99px}
+.bar i::after,.skill i em::after{display:none}
+.skill.short i em{background:var(--red)}
+.skills{gap:6px}
+.skills .skill{background:#1b1b1b;border:1px solid var(--line);border-radius:8px;box-shadow:none}
+.skills .skill.short{background:#1b1b1b;border-color:#4a2a26}
+.skill b,.statline strong{color:var(--ink)}
+.statline strong{font-weight:700}
+.ring{background:radial-gradient(closest-side,var(--stone) 80%,transparent 82%),conic-gradient(var(--gold) calc(var(--p) * 1%),#2a2a2a 0);box-shadow:none}
+.ring b{color:var(--ink);text-shadow:none}
+.cat>summary:hover .ring{box-shadow:none}
+.left strong{color:var(--ink)}
+/* requirement tiles */
+.req{background:#1a1a1a;border:1px solid var(--line);border-radius:8px}
+.req::before{width:3px;box-shadow:none}
+.req:hover{border-color:#3a3a3a;transform:none;background:#1e1e1e;box-shadow:none}
+.req-text b{text-shadow:none;font-weight:600}
+.reqs input[type=checkbox],#drawer input[type=checkbox]{background:#111;border:1px solid #444;border-radius:5px;box-shadow:none}
+.reqs input[type=checkbox]:checked,#drawer input[type=checkbox]:checked{background:var(--gold);border-color:var(--gold)}
+.reqs input[type=checkbox]:checked::after,#drawer input[type=checkbox]:checked::after{border-color:#1a1405}
+.go{stroke:var(--muted)}
+.pill{background:#222;border:1px solid #333;border-radius:99px;color:var(--muted)}
+.pill.ready{color:var(--green);border-color:#2f4a32} .pill.miss{color:var(--red);border-color:#4a2a26} .pill.count{color:var(--gold);border-color:#4a3f22}
+.legend{font-weight:600}
+/* drawer */
+#drawer{background:#121212;border-left:1px solid var(--line);box-shadow:-30px 0 60px #000a}
+#drawer::backdrop{background:#000a;backdrop-filter:blur(4px)}
+.dhead{background:#121212f2;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:none}
+.x{border:1px solid #333;border-radius:8px;background:#1b1b1b} .x svg{stroke:var(--ink)} .x:hover{border-color:var(--gold);transform:none}
+.status{font-weight:700}
+.desc{border-left-color:var(--gold)}
+.dsec h3{color:var(--muted);font-size:.85rem;font-weight:600}
+.dsec h3::after{background:var(--line)}
+.chip{background:#2a1a18;border-color:#4a2a26;border-radius:99px}
+#drawer .wiki,#view[data-tone=wiki] div.wiki,.reqs .wiki{background:#1a1a1a;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:none}
+.wiki th{background:#222!important;color:var(--gold)} .wiki .wikitable td,.wiki .wikitable th,.wiki .infobox td,.wiki .infobox th{border-color:#2e2e2e}
+.wiki a{color:var(--gold)} .wiki h2,.wiki h3{color:var(--ink)}
+.hit{background:#1a1a1a;border:1px solid var(--line);border-radius:8px} .hit:hover{border-color:#3a3a3a} .hit b{color:var(--gold)}
+::view-transition-group(req-panel){border-radius:10px}
+@media(max-width:640px){#drawer{border-radius:14px 14px 0 0;border-top:1px solid var(--line)}}
