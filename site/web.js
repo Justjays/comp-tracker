@@ -150,3 +150,12 @@ document.addEventListener("change", async e => {
 });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* Achievements looked up on the wiki and published with the app. Applied once; only ever adds ticks. */
+async function applyStart() {
+  const s = await fetch("/start.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!s || state.seeded === s.id || s.rsn.toLowerCase() !== state.rsn.toLowerCase()) return;
+  s.done.forEach(id => state.done[id] = true);
+  state.pendingParts = { ...s.bits }; state.seeded = s.id;
+  applyPending(); save();
+}

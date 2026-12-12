@@ -390,6 +390,7 @@ window.addEventListener("hashchange", checkImport);
   await sync();
   render();
   await Promise.all(Object.keys(LISTS).map(k => loadList(k)));
+  await applyStart();
   applyPending();
   if (view !== "wiki") render(); else drawNav();
   checkImport();
