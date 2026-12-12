@@ -243,27 +243,21 @@ function drawNav() {
   const tabs = [["home", "Home"], ...Object.entries(LISTS).map(([k, l]) => [k, l.name, progress(k, p).pct + "%"]), ["wiki", "Wiki"]];
   $("#nav").innerHTML = `<div class="brand">Comp Tracker</div>` + tabs.map(([k, n, x]) => `<button data-view="${k}" data-tone="${k}" class="${view === k ? "on" : ""}" ${view === k ? 'aria-current="page"' : ""}>${icon(k)}<span>${n}</span><em>${x || ""}</em></button>`).join("");
 }
-/* A cape on its stand. The cloth takes its colour from the hem up as you finish requirements. */
-const CLOTH = { comp: ["#8a63d2", "#3d2474"], trim: ["#c23b36", "#641412"], mqc: ["#2597b8", "#0d4357"] };
-function cape(key, pct) {
-  const shape = "M56 34 Q80 46 104 34 C116 70 134 136 150 186 Q136 180 124 192 Q112 180 98 196 Q80 182 62 196 Q48 180 36 192 Q24 180 10 186 C26 136 44 70 56 34 Z";
-  const [light, dark] = CLOTH[key], edge = key === "trim" ? "#f3cf6b" : "#b9a27a", top = 196 - 164 * pct / 100;
-  return `<svg class="cape" viewBox="0 0 160 206" role="img" aria-label="${pct}% complete">
-  <defs><clipPath id="c-${key}"><path d="${shape}"/></clipPath><linearGradient id="g-${key}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>
-  <path d="M30 26h100" stroke="#6b5330" stroke-width="6" stroke-linecap="round"/><path d="M80 6v22" stroke="#6b5330" stroke-width="5"/>
-  <path d="${shape}" fill="#22323a"/><g clip-path="url(#c-${key})"><rect y="${top}" width="160" height="${206 - top}" fill="url(#g-${key})"/>${pct > 0 && pct < 100 ? `<rect y="${top}" width="160" height="2" fill="#f4d24e"/>` : ""}
-  <g fill="none" stroke="#000" stroke-width="7" opacity=".28"><path d="M66 46Q58 120 40 194"/><path d="M80 50V190"/><path d="M94 46Q102 120 120 194"/></g>
-  <g fill="none" stroke="#fff" stroke-width="3" opacity=".1"><path d="M72 48Q68 120 54 190"/><path d="M88 48Q92 120 106 190"/></g></g>
-  <path d="${shape}" fill="none" stroke="${edge}" stroke-width="${key === "trim" ? 6 : 2.5}" stroke-linejoin="round"/>
-  <path d="M56 34Q80 50 104 34" fill="none" stroke="${edge}" stroke-width="3"/><circle cx="56" cy="34" r="7" fill="#e3bd6f" stroke="#4a3310" stroke-width="2"/><circle cx="104" cy="34" r="7" fill="#e3bd6f" stroke="#4a3310" stroke-width="2"/></svg>`;
-}
+/* The game's own cape renders, loaded from the RuneScape Wiki. They belong to Jagex. */
+const wikiImage = (file, v) => `https://runescape.wiki/images/thumb/${file}/360px-${file}?${v}`;
+const CAPES = {
+  comp: wikiImage("Completionist_cape_detail.png", "18cf4"),
+  trim: wikiImage("Completionist_cape_%28t%29_detail.png", "6c8eb"),
+  mqc: wikiImage("Master_quest_cape_detail.png", "efab6")
+};
+const cape = (key, pct) => `<img class="cape" src="${CAPES[key]}" alt="${LISTS[key].name} cape"><span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
 function home() {
   const p = playerInfo();
   return `<section class="standwin"><h2>Your capes</h2>
   <div class="capes">${Object.entries(LISTS).map(([k, l]) => {
     const g = progress(k, p), err = lists[k] && lists[k].error;
     return `<button class="capecard" data-view="${k}" data-tone="${k}">${cape(k, g.pct)}<span class="pct">${g.pct}%</span><b>${l.name}</b><span class="count">${err ? esc(err) : g.total ? `${g.total - g.done} left of ${g.total}` : "Loading…"}</span></button>`;
-  }).join("")}</div></section>
+  }).join("")}</div><p class="muted small credit">Cape images © Jagex, from the RuneScape Wiki.</p></section>
   <div class="duo"><div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
   <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div>
   <div class="side"><div class="card import"><h2>Import completed achievements</h2>

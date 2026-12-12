@@ -40,7 +40,9 @@ main{max-width:92rem;margin:0 auto;padding:1.5rem 0.75rem 3.75rem}
 .capecard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0.875rem 0.5rem 1rem;border-radius:0.25rem;min-width:0;
 background:radial-gradient(closest-side at 50% 36%,color-mix(in srgb,var(--tone) 20%,transparent),transparent),var(--slot);border:1px solid #2b414a}
 .capecard:hover{border-color:var(--gold)} .capecard:focus-visible{outline:2px solid #fff}
-.cape{width:min(100%,11.875rem);height:auto;filter:drop-shadow(0 0.875rem 0.75rem #000a)}
+.cape{width:100%;height:15rem;object-fit:contain;filter:drop-shadow(0 14px 12px #000a)}
+.capecard .bar{display:block;width:min(100%,14rem);margin:0 0 0.25rem}
+.credit{margin:0.75rem 0 0;text-align:right}
 .pct{font-family:Cinzel,Georgia,serif;font-size:2.25rem;font-weight:800;color:var(--yellow);text-shadow:0 2px 0 #000;line-height:1.2;margin-top:0.5rem}
 .capecard b{font-size:1rem;line-height:1.3} .count{color:var(--muted);font-size:0.875rem}
 
@@ -122,6 +124,7 @@ details.drow{overflow:hidden;min-width:0}
 @media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){nav .brand,nav button em{display:none} nav{padding:0.375rem;gap:3px} nav button{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;padding:0.375rem 2px;font-size:0.875rem;gap:2px}}
 @media(max-width:640px){
+.cape{height:8.5rem}
 .import input[type=text]{flex-basis:100%}
 .standwin{padding:0 0.5rem 0.5rem} .standwin>h2{margin:0 -0.5rem 0.5rem} .capes{gap:0.3125rem} .capecard{padding:0.5rem 2px 0.625rem} .pct{font-size:1.375rem} .capecard b{font-size:0.75rem} .count{font-size:0.75rem}
 .skills{grid-template-columns:repeat(2,minmax(0,1fr))} .wiki .infobox{float:none;margin:0}}
