@@ -319,3 +319,29 @@ input:focus,#drawer textarea:focus{border-color:var(--gold)}
 .hit{background:#1a1a1a;border:1px solid var(--line);border-radius:8px} .hit:hover{border-color:#3a3a3a} .hit b{color:var(--gold)}
 ::view-transition-group(req-panel){border-radius:10px}
 @media(max-width:640px){#drawer{border-radius:14px 14px 0 0;border-top:1px solid var(--line)}}
+
+/* ===== Requirements expand in place ===== */
+.reqs>.req.open{grid-column:1/-1;flex-wrap:wrap;border-color:var(--gold);background:#1c1c1c}
+.req.open:hover{background:#1c1c1c;border-color:var(--gold)}
+.req.open .go{transform:rotate(180deg);opacity:1;stroke:var(--gold)}
+.req:hover .go{transform:none} .req.open:hover .go{transform:rotate(180deg)}
+.go{transition:transform .25s var(--ease)}
+.req-body{flex-basis:100%;min-width:0;padding:0 1.1rem 1.1rem 2.95rem;cursor:auto}
+.rb-top{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding:.9rem 0 1rem;margin-bottom:.4rem;border-top:1px solid var(--line)}
+.rb-stat{flex:1;min-width:12rem}
+.rb-stat .desc{margin:.2rem 0 0;padding-left:0;border:0;font-size:1rem;color:#cfcfcf}
+.rb-acts{display:flex;gap:.5rem;flex-wrap:wrap}
+.req-body .dsec{margin-bottom:1.1rem}
+.req-body .partlist{grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
+.req-body .partlist label{padding:.3rem .45rem;border-radius:5px} .req-body .partlist label:hover{background:#ffffff08}
+.req-body input[type=checkbox]{appearance:none;width:1.15rem;height:1.15rem;flex:none;margin:0;cursor:pointer;display:grid;place-items:center;background:#111;border:1px solid #444;border-radius:5px}
+.req-body input[type=checkbox]:checked{background:var(--gold);border-color:var(--gold)}
+.req-body input[type=checkbox]:checked::after{content:"";width:.33rem;height:.66rem;border:solid #1a1405;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.req-body textarea,.req-body input[type=text]{font:inherit;width:100%;background:#111;color:var(--ink);border:1px solid #2e2e2e;border-radius:8px;padding:.5rem .75rem;resize:vertical}
+.req-body textarea:focus,.req-body input[type=text]:focus{border-color:var(--gold);outline:none}
+.req-body .wiki{background:#151515;border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem}
+html.no-vt .req.opening .req-body{animation:bodyin .35s var(--ease) both}
+@keyframes bodyin{from{opacity:0;transform:translateY(-6px)}}
+@media(max-width:640px){.req-body{padding:0 .8rem .9rem 1rem} .rb-top{gap:.7rem}}
+.req{scroll-margin-top:5.5rem}
+@media(max-width:640px){nav button span{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tools input,.tools input[type=search]{flex-basis:100%}}

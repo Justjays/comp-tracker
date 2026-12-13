@@ -277,57 +277,47 @@ function ring(done, total, cls = "") {
 function reqCard(r, p) {
   const m = missing(r, p), done = isDone(r, p), all = partsOf(r), left = all.filter(x => !partDone(r, x, p)).length;
   const pill = done || !m ? "" : m.count ? `<span class="pill miss">${m.count} missing</span>` : (r.skills.length || r.quests.length) ? `<span class="pill ready">Levels and quests met</span>` : "";
-  return `<div class="req ${reqStatus(r, p)}" data-req="${r.id}"><input type="checkbox" data-tick="${r.id}" ${done ? "checked" : ""} aria-label="Done: ${esc(r.name)}">
-  <button class="req-open" data-open="${r.id}"><span class="req-text"><b>${esc(r.name)}</b><span class="muted small">${esc(r.sub)}</span>${pill || (!done && all.length > 1) ? `<span class="pills">${pill}${done || all.length < 2 ? "" : `<span class="pill count">${left} parts left</span>`}</span>` : ""}</span>
-  <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
+  const open = openId === r.id;
+  return `<div class="req ${reqStatus(r, p)} ${open ? "open" : ""} ${open && justOpened ? "opening" : ""}" data-req="${r.id}"><input type="checkbox" data-tick="${r.id}" ${done ? "checked" : ""} aria-label="Done: ${esc(r.name)}">
+  <button class="req-open" data-open="${r.id}" aria-expanded="${open}"><span class="req-text"><b>${esc(r.name)}</b><span class="muted small">${esc(r.sub)}</span>${pill || (!done && all.length > 1) ? `<span class="pills">${pill}${done || all.length < 2 ? "" : `<span class="pill count">${left} parts left</span>`}</span>` : ""}</span>
+  <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${open ? `<div class="req-body">${reqBody(r, p)}</div>` : ""}</div>`;
 }
-function drawerHead(r, p) {
-  const all = partsOf(r), done = all.filter(x => partDone(r, x, p)).length, st = reqStatus(r, p);
-  return `<header class="dhead"><div class="dmeta"><span class="pill">${esc(r.cat)}</span>${r.sub ? `<span class="pill">${esc(r.sub)}</span>` : ""}</div>
-  <h2 class="dtitle">${esc(r.name)}</h2>
-  <div class="dstat">${all.length > 1 ? ring(done, all.length, "big") : ""}<div><span class="status s-${st || "todo"}">${STATUS[st]}</span>
-  <button class="btn small ${isDone(r, p) ? "" : "primary"}" data-act="complete">${isDone(r, p) ? "Mark not complete" : "Mark complete"}</button></div></div>
-  <button class="x" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>`;
-}
-function drawerHtml(r, p) {
-  const m = missing(r, p);
-  return `${drawerHead(r, p)}<div class="dbody">
-  <p class="desc">${esc(r.desc)}</p>
+function reqBody(r, p) {
+  const m = missing(r, p), all = partsOf(r), done = all.filter(x => partDone(r, x, p)).length, st = reqStatus(r, p);
+  return `<div class="rb-top">${all.length > 1 ? ring(done, all.length, "big") : ""}<div class="rb-stat"><span class="status s-${st || "todo"}">${STATUS[st]}</span>
+  <p class="desc">${esc(r.desc)}</p></div>
+  <div class="rb-acts"><button class="btn small ${isDone(r, p) ? "" : "primary"}" data-act="complete">${isDone(r, p) ? "Mark not complete" : "Mark complete"}</button><button class="btn small" data-wiki="${esc(r.title)}">Read the guide</button></div></div>
   ${m && m.count ? `<section class="dsec"><h3>Still needed</h3><div class="chips">${m.skills.map(x => `<span class="chip">${esc(x)}</span>`).join("")}${m.quests.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div></section>` : ""}
   <section class="dsec"><h3>Checklist</h3>${partsHtml(r, p)}</section>
   ${r.parts.some(realPart) || !r.reqHtml ? "" : `<section class="dsec"><h3>From the wiki</h3><div class="wiki small">${r.reqHtml}</div></section>`}
-  <section class="dsec"><h3>Your notes</h3><textarea data-note="${r.id}" rows="3" placeholder="Anything to remember for this one" aria-label="Notes">${esc(state.notes[r.id] || "")}</textarea></section>
-  <button class="btn primary" data-wiki="${esc(r.title)}">Read the guide</button></div>`;
+  <section class="dsec"><h3>Your notes</h3><textarea data-note="${r.id}" rows="2" placeholder="Anything to remember for this one" aria-label="Notes">${esc(state.notes[r.id] || "")}</textarea></section>`;
 }
-let drawerId = null;
+let openId = null, justOpened = false;
 const motionOk = () => document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 function morph(change, done) {
   if (!motionOk()) { change(); if (done) done(); return; }
   const t = document.startViewTransition(change); if (done) t.finished.finally(done);
 }
+/* One requirement open at a time; it grows where it sits and pushes the rest down. */
 function openReq(id) {
-  const r = findReq(id), dlg = $("#drawer"), tile = document.querySelector(`.req[data-req="${id}"]`);
-  if (!r) return;
-  if (tile) tile.style.viewTransitionName = "req-panel";
-  drawerId = id;
+  const r = findReq(id); if (!r) return;
+  const closing = openId === id;
   morph(() => {
-    if (tile) tile.style.viewTransitionName = "";
-    dlg.innerHTML = drawerHtml(r, playerInfo()); dlg.scrollTop = 0; dlg.showModal(); $("#drawer .x").focus();
+    openId = closing ? null : id; justOpened = !closing;
+    $("#cards").innerHTML = listCards(view); justOpened = false;
+  }, () => {
+    const tile = document.querySelector(`.req[data-req="${id}"]`);
+    if (!tile) return;
+    tile.querySelector(".req-open").focus({ preventScroll: true });
+    const b = tile.getBoundingClientRect();
+    if (!closing && (b.top < 70 || b.top > innerHeight * .6)) tile.scrollIntoView({ behavior: motionOk() ? "smooth" : "auto", block: "start" });
   });
-  loadSections(r);
-}
-function closeDrawer() {
-  const dlg = $("#drawer"); if (!dlg.open) return;
-  const tile = document.querySelector(`.req[data-req="${drawerId}"]`); drawerId = null;
-  morph(() => { dlg.close(); if (tile) tile.style.viewTransitionName = "req-panel"; }, () => { if (tile) { tile.style.viewTransitionName = ""; tile.querySelector(".req-open").focus(); } });
+  if (!closing) loadSections(r);
 }
 function refreshDrawer() {
-  const p = playerInfo(), cards = $("#cards");
+  const cards = $("#cards");
   if (cards) cards.innerHTML = listCards(view);
   drawNav();
-  const r = drawerId && findReq(drawerId), head = $("#drawer .dhead");
-  if (r && head) head.outerHTML = drawerHead(r, p);
-  if (r) redrawReq(r.id);
 }
 function listCards(key) {
   const l = lists[key];
@@ -389,9 +379,8 @@ document.addEventListener("click", async e => {
   }
   e.preventDefault();
   if (d.open) return openReq(d.open);
-  if (d.act === "close") return closeDrawer();
-  if (d.act === "complete") { if (state.done[drawerId]) delete state.done[drawerId]; else state.done[drawerId] = true; save(); return refreshDrawer(); }
-  if (d.wiki) { if ($("#drawer").open) { drawerId = null; $("#drawer").close(); } return openPage(d.wiki); }
+  if (d.act === "complete") { if (state.done[openId]) delete state.done[openId]; else state.done[openId] = true; save(); return refreshDrawer(); }
+  if (d.wiki) { openId = null; return openPage(d.wiki); }
   if (d.view) { view = d.view; find = ""; render(); scrollTo(0, 0); }
   if (d.filter) { filter = d.filter; render(); }
   if (d.act === "bookmark") navigator.clipboard.writeText(BOOKMARK).then(() => $("#importMsg").textContent = "Copied. Make a new bookmark and paste this as its address.", () => prompt("Copy this as the bookmark address", BOOKMARK));
@@ -441,12 +430,7 @@ document.addEventListener("click", e => {
   e.preventDefault(); const d = s.parentElement;
   morph(() => { d.open = !d.open; });
 }, true);
-document.addEventListener("cancel", e => { if (e.target.id === "drawer") { e.preventDefault(); closeDrawer(); } }, true);
-document.addEventListener("pointerdown", e => {
-  if (e.target.id !== "drawer") return;
-  const b = e.target.getBoundingClientRect();
-  if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) closeDrawer();
-});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && openId && !/INPUT|TEXTAREA/.test(e.target.tagName)) openReq(openId); });
 if (!document.startViewTransition) document.documentElement.classList.add("no-vt");
 
 /* Results sent by the bookmark arrive after the # in the address. Ask before using them. */
