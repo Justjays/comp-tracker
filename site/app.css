@@ -490,3 +490,22 @@ button[data-goto].pl::after{content:"";flex:none;align-self:center;width:.45rem;
 .plan .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
 .plan .seg button{justify-content:center;padding:.45rem .3rem;font-size:.88rem}
 @media(max-width:640px){.plan .seg{grid-template-columns:repeat(2,minmax(0,1fr))} .routine button{flex-wrap:wrap} .routine em{flex-basis:100%;padding-left:1.9rem;align-self:auto}}
+
+/* ===== Denser lists: smaller tiles that sit side by side; an opened tile still spans the row ===== */
+.reqs{grid-template-columns:repeat(auto-fill,minmax(min(100%,14.5rem),1fr));gap:.35rem;padding:.5rem}
+.req-open{padding:.45rem .6rem .45rem .55rem;gap:.4rem}
+.req>input[type=checkbox]{margin-left:.6rem;width:1.05rem;height:1.05rem}
+.reqs input[type=checkbox]:checked::after{width:.3rem;height:.6rem}
+.req-text b{font-size:.93rem;line-height:1.25}
+.req-text>.small{font-size:.78rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.req .pills{margin-top:.2rem} .req .pill{font-size:.72rem;padding:0 .45rem}
+.go{width:.9rem;height:.9rem}
+.req.done{background:#151516;border-color:#1f1f21}
+.req.done .req-text b{color:#7fbf86;font-weight:500}
+.req.done .req-text>.small{display:none}
+.req.done .req-open{padding-top:.4rem;padding-bottom:.4rem}
+.req-body{padding:0 .9rem .9rem 2.25rem}
+.cat>summary{padding:.7rem .9rem .7rem 1rem}
+.cat>summary .ring{width:2.8rem} .cat>summary .ring b{font-size:.72rem}
+.cat-text h2{font-size:1rem}
+@media(max-width:640px){.req-body{padding:0 .7rem .8rem .8rem}}
