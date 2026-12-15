@@ -240,8 +240,8 @@ const ICONS = {
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 function drawNav() {
   const p = playerInfo();
-  const tabs = [["home", "Home"], ...Object.entries(LISTS).map(([k, l]) => [k, l.name, progress(k, p).pct + "%"]), ["wiki", "Wiki"]];
-  $("#nav").innerHTML = `<div class="brand">Comp Tracker</div>` + tabs.map(([k, n, x]) => `<button data-view="${k}" data-tone="${k}" class="${view === k ? "on" : ""}" ${view === k ? 'aria-current="page"' : ""}>${icon(k)}<span>${n}</span><em>${x || ""}</em></button>`).join("");
+  const tabs = [["home", "Home"], ...Object.entries(LISTS).map(([k, l]) => [k, l.name, progress(k, p).pct]), ["wiki", "Wiki"]];
+  $("#nav").innerHTML = `<div class="brand"><span class="mark" aria-hidden="true"></span>Comp Tracker</div>` + tabs.map(([k, n, x]) => `<button data-view="${k}" data-tone="${k}" class="${view === k ? "on" : ""}" ${view === k ? 'aria-current="page"' : ""}>${icon(k)}<span>${n}</span>${x === undefined ? "" : `<em>${x}%</em><i class="navbar" aria-hidden="true"><b style="width:${x}%"></b></i>`}</button>`).join("");
 }
 /* The game's own cape renders, loaded from the RuneScape Wiki. They belong to Jagex. */
 const wikiImage = (file, v) => `https://runescape.wiki/images/thumb/${file}/360px-${file}?${v}`;
@@ -251,21 +251,44 @@ const CAPES = {
   mqc: wikiImage("Master_quest_cape_detail.png", "efab6")
 };
 const cape = (key, pct) => `<img class="cape" src="${CAPES[key]}" alt="${LISTS[key].name} cape"><span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
+function catBreakdown(key, p) {
+  const l = lists[key]; if (!l || !l.items) return "";
+  const cats = {}; l.items.forEach(r => (cats[r.cat] = cats[r.cat] || []).push(r));
+  return `<ul class="cats">${Object.entries(cats).map(([c, all]) => { const d = all.filter(r => isDone(r, p)).length;
+    return `<li class="${d === all.length ? "full" : ""}"><span>${esc(c)}</span><i class="bar"><i style="width:${100 * d / all.length}%"></i></i><em>${d === all.length ? "Done" : `${all.length - d} left`}</em></li>`; }).join("")}</ul>`;
+}
+function closest(p) {
+  const seen = new Set(), out = [];
+  for (const [key, l] of Object.entries(lists)) for (const r of (l.items || [])) {
+    if (seen.has(r.id) || isDone(r, p)) continue; seen.add(r.id);
+    const all = partsOf(r), d = all.filter(x => partDone(r, x, p)).length;
+    if (all.length > 1 && d) out.push({ key, r, d, t: all.length, f: d / all.length });
+  }
+  return out.sort((a, b) => b.f - a.f || (a.t - a.d) - (b.t - b.d)).slice(0, 6);
+}
 function home() {
-  const p = playerInfo();
-  return `<section class="standwin"><h2>Your capes</h2>
-  <div class="capes">${Object.entries(LISTS).map(([k, l]) => {
-    const g = progress(k, p), err = lists[k] && lists[k].error;
-    return `<button class="capecard" data-view="${k}" data-tone="${k}">${cape(k, g.pct)}<span class="pct">${g.pct}%</span><b>${l.name}</b><span class="count">${err ? esc(err) : g.total ? `${g.total - g.done} left of ${g.total}` : "Loading…"}</span></button>`;
-  }).join("")}</div><p class="muted small credit">Cape images © Jagex, from the RuneScape Wiki.</p></section>
-  <div class="duo"><div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
-  <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div>
-  <div class="side"><div class="card import"><h2>Import completed achievements</h2>
+  const p = playerInfo(), main = progress("comp", p), err = lists.comp && lists.comp.error, near = closest(p);
+  const capeRing = (k, pct, cls) => `<div class="capering ${cls}" style="--p:${pct}"><img src="${CAPES[k]}" alt="${LISTS[k].name} cape"></div>`;
+  return `<section class="hero" data-tone="comp">${capeRing("comp", main.pct, "big")}
+  <div class="hero-main"><h1>Completionist cape</h1>
+  <p class="bignum">${main.pct}<small>%</small></p>
+  <p class="muted">${err ? esc(err) : main.total ? `${main.done} of ${main.total} requirements done. ${main.total - main.done} to go.` : "Loading from the wiki…"}</p>
+  ${catBreakdown("comp", p)}
+  <button class="btn primary" data-view="comp">Open the list</button></div></section>
+  <div class="minor">${["trim", "mqc"].map(k => { const g = progress(k, p); return `<button class="mini-cape" data-view="${k}" data-tone="${k}">${capeRing(k, g.pct, "")}
+    <span><b>${LISTS[k].name}</b><strong>${g.pct}%</strong><span class="muted small">${g.total ? `${g.total - g.done} of ${g.total} left` : "Loading…"}</span></span></button>`; }).join("")}</div>
+  <p class="muted small credit">Cape images © Jagex, from the RuneScape Wiki.</p>
+  <div class="duo">
+  <section class="card next"><h2>Closest to done</h2>${near.length ? `<ol class="near">${near.map(n => `<li><button data-goto="${n.key}:${n.r.id}"><span class="nn"><b>${esc(n.r.name)}</b><span class="muted small">${LISTS[n.key].name}${n.r.sub ? " · " + esc(n.r.sub) : ""}</span></span><i class="bar"><i style="width:${100 * n.f}%"></i></i><em>${n.d}/${n.t}</em></button></li>`).join("")}</ol>` : `<p class="muted">Tick parts inside a requirement and the ones you're nearest to finishing show up here.</p>`}</section>
+  <div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
+  <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div></div>
+  <details class="tools-drawer"><summary>Import, sync and offline pages</summary><div class="tools-grid">
+  <div class="card import"><h2>Import completed achievements</h2>
   <p class="muted small">Jagex doesn't share achievements. Open a wiki list, press Look up, then click your “Send to tracker” bookmark.</p>
   <form class="row" id="importForm"><input type="text" id="code" placeholder="Paste code here" aria-label="Import code"><button class="btn primary">Import</button><button class="btn" type="button" data-act="bookmark">Get the bookmark</button></form>
   <p class="small">Wiki lists: ${Object.values(LISTS).map(l => `<a href="https://runescape.wiki/w/${encodeURIComponent(l.page.replace(/ /g, "_"))}" target="_blank" rel="noopener noreferrer">${l.name}</a>`).join(", ")}</p><p class="muted small" id="importMsg"></p></div>
   ${syncCard()}
-  <div class="card" data-tone="library"><h2>Offline library</h2><p class="muted small" style="margin-top:0">Pages you read are saved and searchable without internet.</p><div class="row"><button class="btn primary" data-act="saveAll">Save all guides</button><button class="btn" data-act="refresh">Refresh lists</button></div><p class="muted small" id="saveMsg"></p></div></div></div>`;
+  <div class="card" data-tone="library"><h2>Offline library</h2><p class="muted small" style="margin-top:0">Pages you read are saved and searchable without internet.</p><div class="row"><button class="btn primary" data-act="saveAll">Save all guides</button><button class="btn" data-act="refresh">Refresh lists</button></div><p class="muted small" id="saveMsg"></p></div></div></details>`;
 }
 /* A requirement is a slim tile in the list. Opening it brings up its own journal page. */
 function reqStatus(r, p) { return isDone(r, p) ? "done" : partsOf(r).some(x => partDone(r, x, p)) ? "started" : ""; }
@@ -334,8 +357,12 @@ function listCards(key) {
   }).join("") || `<p class="muted">Nothing matches.</p>`}</div>`;
 }
 function listView(key) {
-  return `<h1 data-tone="${key}">${LISTS[key].name} cape</h1><div class="row tools" data-tone="${key}"><input type="search" id="find" placeholder="Search requirements" value="${esc(find)}">
-  ${[["todo", "To do"], ["ready", "Ready now"], ["all", "All"]].map(([k, n]) => `<button class="btn ${filter === k ? "primary" : ""}" data-filter="${k}" aria-pressed="${filter === k}">${n}</button>`).join("")}</div><p class="legend"><span>Not started</span><span>Started</span><span>Complete</span></p><div id="cards">${listCards(key)}</div>`;
+  const g = progress(key, playerInfo());
+  return `<header class="listhead" data-tone="${key}"><div class="capering" style="--p:${g.pct}"><img src="${CAPES[key]}" alt=""></div>
+  <div><h1>${LISTS[key].name} cape</h1><p class="muted">${g.total ? `<strong class="pctline">${g.pct}%</strong> ${g.done} of ${g.total} done` : "Loading…"}</p></div></header>
+  <div class="tools"><input type="search" id="find" placeholder="Search requirements" value="${esc(find)}">
+  <div class="seg" role="group" aria-label="Show">${[["todo", "To do"], ["ready", "Ready now"], ["all", "All"]].map(([k, n]) => `<button class="${filter === k ? "on" : ""}" data-filter="${k}" aria-pressed="${filter === k}">${n}</button>`).join("")}</div></div>
+  <p class="legend"><span>Not started</span><span>Started</span><span>Complete</span></p><div id="cards">${listCards(key)}</div>`;
 }
 let wikiHtml = "", wikiTitle = "", wikiQuery = "", history_ = [];
 function wikiView() {
@@ -364,7 +391,7 @@ async function search(savedOnly) {
 
 /* ---------- events ---------- */
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-view],[data-wiki],[data-filter],[data-act],[data-tick],[data-part],[data-open]");
+  const t = e.target.closest("[data-view],[data-wiki],[data-filter],[data-act],[data-tick],[data-part],[data-open],[data-goto]");
   if (!t) return;
   const d = t.dataset;
   if (d.part) {
@@ -379,6 +406,12 @@ document.addEventListener("click", async e => {
   }
   e.preventDefault();
   if (d.open) return openReq(d.open);
+  if (d.goto) {
+    const [key, id] = d.goto.split(":"), r = findReq(id); if (!r) return;
+    view = key; filter = "all"; find = ""; openId = id; openCats.add(key + ":" + r.cat); render(); loadSections(r);
+    const tile = document.querySelector(`.req[data-req="${id}"]`); if (tile) tile.scrollIntoView({ block: "start" });
+    return;
+  }
   if (d.act === "complete") { if (state.done[openId]) delete state.done[openId]; else state.done[openId] = true; save(); return refreshDrawer(); }
   if (d.wiki) { openId = null; return openPage(d.wiki); }
   if (d.view) { view = d.view; find = ""; render(); scrollTo(0, 0); }
