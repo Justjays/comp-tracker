@@ -452,3 +452,41 @@ details.drow.cat{border-radius:14px}
  .listhead .capering{width:4.6rem} .listhead h1{font-size:1.6rem} .seg{width:100%} .seg button{flex:1;text-align:center}}
 .capering{height:auto;overflow:visible}
 .capering img{position:absolute;left:14%;top:12%;width:72%;height:76%;object-fit:contain}
+
+/* ===== Planning, routine, changes, trend ===== */
+.plans{margin-bottom:1rem}
+.stack{display:grid;gap:1rem;align-content:start;min-width:0}
+.plan .seg{display:flex;flex-wrap:wrap;margin:.2rem 0 .9rem}
+.plan .seg button{display:inline-flex;align-items:center;gap:.45rem}
+.cnt{font-size:.75rem;padding:0 .4rem;border-radius:99px;background:#ffffff14;font-weight:700}
+.seg button.on .cnt{background:#1a140533}
+.planlist,.routine{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.pl,.routine button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:flex-start;gap:.75rem;padding:.65rem .8rem;border-radius:10px;background:#18181a;border:1px solid transparent;transition:border-color .15s,background .15s}
+.pl:hover,.routine button:hover{border-color:#3a3a3d;background:#1c1c1e} .pl:focus-visible,.routine button:focus-visible{outline:2px solid var(--gold)}
+.pl>span,.routine button>span{display:flex;flex-direction:column;min-width:0;flex:1}
+.pl b,.routine b{font-weight:600}
+.pl .note{color:#b5b5b5;margin-top:.15rem}
+button[data-goto].pl::after{content:"";flex:none;align-self:center;width:.45rem;height:.45rem;border-right:2px solid var(--muted);border-top:2px solid var(--muted);transform:rotate(45deg);margin-right:.2rem}
+.tick{flex:none;width:1.15rem;height:1.15rem;margin-top:.15rem;border-radius:50%;border:1.5px solid #555;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.pl:hover .tick,.routine button:hover .tick{border-color:var(--gold)}
+.routine .did .tick{background:var(--gold);border-color:var(--gold)}
+.routine .did .tick::after{content:"";width:.28rem;height:.55rem;border:solid #1a1405;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.routine .did b{color:var(--muted);text-decoration:line-through;text-decoration-color:#666}
+.routine em{font-style:normal;font-size:.8rem;color:var(--muted);white-space:nowrap;align-self:center}
+.routine li:not(.did) em{color:var(--gold)}
+.notice{display:flex;gap:1rem;align-items:flex-start;padding:1rem 1.3rem;margin-bottom:1rem;border:1px solid #4a3f22;border-radius:16px;background:linear-gradient(135deg,#1f1a0e,#141414)}
+.notice>div{flex:1;min-width:0} .notice h2{font-size:1.05rem;margin:0 0 .2rem;color:var(--gold)}
+.notice ul{list-style:none;padding:0;margin:.6rem 0 0;display:grid;gap:.3rem}
+.notice li{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.linkish{all:unset;cursor:pointer;color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:#666;text-underline-offset:3px} .linkish:hover{text-decoration-color:var(--gold)}
+.pill.tag{color:#c9b6ff;border-color:#3d3360;background:#1d1a2a}
+.xpleft{display:block;font-size:.75rem;color:#e89a8f;margin-top:.3rem}
+.trend svg{width:100%;height:auto;display:block;margin:.2rem 0 .6rem;overflow:visible}
+.trend .gl{stroke:#2a2a2d;stroke-width:1} .trend .gt{fill:#777;font-size:11px;text-anchor:end}
+.legendrow{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;font-size:.9rem}
+.legendrow i{display:inline-block;width:.7rem;height:.7rem;border-radius:3px;margin-right:.4rem;vertical-align:-1px}
+.legendrow em{font-style:normal;color:var(--muted);font-size:.8rem} .legendrow em.up{color:var(--green)}
+@media(max-width:640px){.plan .seg button{flex:1 1 40%;justify-content:center} .notice{flex-direction:column}}
+.plan .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+.plan .seg button{justify-content:center;padding:.45rem .3rem;font-size:.88rem}
+@media(max-width:640px){.plan .seg{grid-template-columns:repeat(2,minmax(0,1fr))} .routine button{flex-wrap:wrap} .routine em{flex-basis:100%;padding-left:1.9rem;align-self:auto}}

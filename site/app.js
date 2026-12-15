@@ -152,8 +152,130 @@ async function loadList(key, fresh) {
   const got = await api(`/api/page?title=${encodeURIComponent(LISTS[key].page)}&age=${fresh ? 0 : 86400}`);
   if (got.error) { lists[key] = { error: got.error }; return; }
   const items = parseList(got.html);
-  lists[key] = items.length ? { items, at: got.at, stale: got.stale } : { error: "The wiki page layout changed, so no requirements were found." };
+  lists[key] = items.length ? { items, at: got.at, stale: got.stale, consider: parseConsider(got.html) } : { error: "The wiki page layout changed, so no requirements were found." };
 }
+
+/* ---------- planning: the wiki's "Considerations" (what to start early) ---------- */
+const GROUPS = { "Time gated": ["gated", "Time gated"], "Time heavy": ["heavy", "Long grind"], "Minigames & team based activities": ["group", "Group"], "Farming": ["farm", "Farming"] };
+function parseConsider(html) {
+  const d = parseDoc(html), h = [...d.querySelectorAll("h2")].find(x => /consideration/i.test(x.textContent)), out = [];
+  if (!h) return out;
+  let n = (h.closest(".mw-heading") || h).nextElementSibling, group = "";
+  while (n && !(n.matches("h2") || n.querySelector(":scope > h2"))) {
+    const sub = n.matches("h3") ? n : n.querySelector(":scope > h3");
+    if (sub) group = sub.textContent.replace(/\[edit.*$/, "").trim();
+    if (n.tagName === "TABLE" && GROUPS[group]) [...n.rows].slice(1).forEach(r => {
+      const c = [...r.cells].map(x => x.textContent.replace(/\s+/g, " ").trim());
+      if (c[0]) out.push({ group: GROUPS[group][0], name: c[0].replace(/ \(achievement\)$/, ""), type: c[1] === "N/A" ? "" : c[1], note: c[2] === "N/A" ? "" : c[2] });
+    });
+    n = n.nextElementSibling;
+  }
+  return out;
+}
+const lower = s => s.toLowerCase();
+function considerList() { return (lists.comp && lists.comp.consider) || []; }
+function considerState(c, p) {
+  const name = lower(c.name);
+  for (const l of Object.values(lists)) for (const r of (l.items || [])) if (lower(r.name) === name) return { item: r, done: isDone(r, p) };
+  for (const r of ((lists.comp && lists.comp.items) || [])) for (const x of partsOf(r)) if (lower(x.label).includes(name)) return { item: r, done: partDone(r, x, p) };
+  return { item: null, done: !!(state.planDone || {})[c.name] };
+}
+function tagFor(r) { const c = considerList().find(c => lower(c.name) === lower(r.name)); return c ? GROUPS[Object.keys(GROUPS).find(k => GROUPS[k][0] === c.group)] : null; }
+let planTab = "gated";
+function planCard(p) {
+  const all = considerList(); if (!all.length) return `<section class="card plan"><h2>Start these now</h2><p class="muted">Loading the wiki's list of slow requirements…</p></section>`;
+  const rows = all.map(c => ({ c, ...considerState(c, p) }));
+  const left = g => rows.filter(x => x.c.group === g && !x.done).length;
+  const shown = rows.filter(x => x.c.group === planTab && !x.done);
+  return `<section class="card plan" id="plan"><h2>Start these now</h2>
+  <p class="muted small">The wiki flags these as slow: they're locked behind timers, take months, need other players, or need crops to grow. Starting them early saves weeks at the end.</p>
+  <div class="seg" role="group" aria-label="Kind">${Object.values(GROUPS).map(([k, n]) => `<button class="${planTab === k ? "on" : ""}" data-plantab="${k}">${n}<span class="cnt">${left(k)}</span></button>`).join("")}</div>
+  ${shown.length ? `<ul class="planlist">${shown.map(({ c, item }) => `<li>${item ? `<button class="pl" data-goto="${Object.keys(lists).find(k => (lists[k].items || []).includes(item))}:${item.id}">` : `<button class="pl" data-plan="${esc(c.name)}" aria-label="Mark ${esc(c.name)} done"><i class="tick"></i>`}
+    <span><b>${esc(c.name)}</b>${c.type ? `<span class="muted small">${esc(c.type)}</span>` : ""}${c.note ? `<span class="note small">${esc(c.note.length > 110 ? c.note.slice(0, 108) + "…" : c.note)}</span>` : ""}</span></button></li>`).join("")}</ul>` : `<p class="muted">Nothing left in this group.</p>`}</section>`;
+}
+
+/* ---------- daily and weekly routine ---------- */
+const ROUTINE = [
+  { id: "pof", name: "Player-owned Farm", every: "day", note: "Collect produce, breed and sell", for: ["Bean There, Done That"] },
+  { id: "ranch", name: "Ranch Out of Time", every: "day", note: "Collect beans and breed dinosaurs", for: ["Bean There, Done That, Got the Postcard"] },
+  { id: "ports", name: "Player-owned Ports", every: "day", note: "Send your ships out again", for: ["Trip to the East", "Walking the Reef"] },
+  { id: "invent", name: "Invention tasks", every: "half", note: "New tasks at 00:00 and 12:00 game time", for: ["Invention Gives Me the Blues"] },
+  { id: "misc", name: "Managing Miscellania", every: "day", note: "Top up the coffer", for: ["A Periodic Table"] },
+  { id: "farm", name: "Farm run", every: "day", note: "Trees, fruit trees and special patches", group: "farm" },
+  { id: "penguins", name: "Penguin Hide and Seek", every: "week", note: "Spot all the penguins", for: ["From Ardougne with Love"] },
+  { id: "herby", name: "Herby Werby", every: "week", note: "Once per weekly reset", for: ["Bag of Herbs"] }
+];
+/* Game time is UTC. Days reset at 00:00, weeks on Wednesday at 00:00. */
+function lastReset(every, now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  if (every === "half" && now.getUTCHours() >= 12) d.setUTCHours(12);
+  if (every === "week") d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 4) % 7));
+  return d.getTime();
+}
+const nextReset = every => lastReset(every) + (every === "half" ? 12 : every === "week" ? 168 : 24) * 3600e3;
+const until = t => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`; };
+function routineHtml(p) {
+  const all = considerList();
+  const needed = r => r.group ? all.some(c => c.group === r.group && !considerState(c, p).done)
+    : !all.length || r.for.some(n => { const c = all.find(c => lower(c.name) === lower(n)); return !c || !considerState(c, p).done; });
+  const rows = ROUTINE.filter(needed), done = r => (state.routine || {})[r.id] >= lastReset(r.every);
+  const left = rows.filter(r => !done(r)).length;
+  return `<h2>Today's routine</h2><p class="muted small">${rows.length ? `${left ? `${left} left this reset.` : "All done for now."} Next daily reset in ${until(nextReset("day"))}, weekly in ${until(nextReset("week"))}.` : "None of your remaining requirements need a routine."}</p>
+  <ul class="routine">${rows.map(r => `<li class="${done(r) ? "did" : ""}"><button data-routine="${r.id}" aria-pressed="${done(r)}"><i class="tick"></i><span><b>${r.name}</b><span class="muted small">${r.note}</span></span><em>${done(r) ? `Again in ${until(nextReset(r.every))}` : { day: "Daily", half: "Twice a day", week: "Weekly" }[r.every]}</em></button></li>`).join("")}</ul>`;
+}
+
+/* ---------- requirement changes after game updates ---------- */
+function checkChanges() {
+  state.known = state.known || {};
+  const added = [], removed = [];
+  for (const [k, l] of Object.entries(lists)) {
+    if (!l.items) continue;
+    const now = Object.fromEntries(l.items.map(r => [r.id, r.name])), was = state.known[k];
+    if (was) { for (const id in now) if (!was[id]) added.push({ k, id, name: now[id] }); for (const id in was) if (!now[id]) removed.push({ k, name: was[id] }); }
+    state.known[k] = now;
+  }
+  if (added.length || removed.length) {
+    const c = state.changes || { added: [], removed: [] };
+    state.changes = { at: Date.now(), added: [...c.added, ...added], removed: [...c.removed, ...removed] };
+  }
+  save();
+}
+function changesHtml() {
+  const c = state.changes; if (!c || (!c.added.length && !c.removed.length)) return "";
+  return `<section class="notice"><div><h2>The requirements changed</h2>
+  <p class="muted small">Since ${new Date(c.at).toLocaleDateString()}, the wiki lists ${c.added.length ? `${c.added.length} new` : ""}${c.added.length && c.removed.length ? " and " : ""}${c.removed.length ? `${c.removed.length} removed` : ""}. Jagex has given grace periods for new requirements before, so check the update news for a deadline.</p>
+  <ul>${c.added.map(a => `<li><span class="pill count">New</span><button class="linkish" data-goto="${a.k}:${a.id}">${esc(a.name)}</button> <span class="muted small">${LISTS[a.k].name}</span></li>`).join("")}${c.removed.map(a => `<li><span class="pill">Removed</span>${esc(a.name)} <span class="muted small">${LISTS[a.k].name}</span></li>`).join("")}</ul></div>
+  <button class="btn small" data-act="dismissChanges">Got it</button></section>`;
+}
+
+/* ---------- progress over time ---------- */
+function recordHistory(p) {
+  if (!["comp", "trim", "mqc"].every(k => lists[k] && lists[k].items)) return;
+  const day = new Date().toLocaleDateString("en-CA"), pt = { d: day };
+  for (const k of ["comp", "trim", "mqc"]) { const g = progress(k, p); pt[k] = Math.round(1000 * g.done / g.total) / 10; }
+  const h = state.history = (state.history || []).filter(x => x.d !== day);
+  const last = h[h.length - 1]; h.push(pt); if (h.length > 365) h.splice(0, h.length - 365);
+  if (!last || last.comp !== pt.comp || last.trim !== pt.trim || last.mqc !== pt.mqc) save();
+}
+function historyHtml() {
+  const h = state.history || [], lines = [["comp", "#d9b45a"], ["trim", "#e07a5f"], ["mqc", "#a9b4c2"]];
+  if (!h.length) return "";
+  const vals = h.flatMap(x => [x.comp, x.trim, x.mqc]), lo = Math.max(0, Math.floor(Math.min(...vals) - 3)), hi = Math.min(100, Math.ceil(Math.max(...vals) + 3));
+  const W = 600, H = 170, X = i => h.length === 1 ? W / 2 : 8 + i * (W - 16) / (h.length - 1), Y = v => H - 14 - (v - lo) / (hi - lo || 1) * (H - 30);
+  const first = h[0], last = h[h.length - 1], gain = k => Math.round((last[k] - first[k]) * 10) / 10;
+  return `<section class="card trend"><h2>Progress over time</h2>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Completion over time">${[lo, (lo + hi) / 2, hi].map(v => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${W}" y="${Y(v) - 3}" class="gt">${Math.round(v)}%</text>`).join("")}
+  ${lines.map(([k, c]) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${h.map((x, i) => `${X(i)},${Y(x[k])}`).join(" ")}"/><circle cx="${X(h.length - 1)}" cy="${Y(last[k])}" r="4" fill="${c}"/>`).join("")}</svg>
+  <div class="legendrow">${lines.map(([k, c]) => `<span><i style="background:${c}"></i>${LISTS[k].name} ${last[k]}%${h.length > 1 ? ` <em class="${gain(k) > 0 ? "up" : ""}">${gain(k) > 0 ? "+" : ""}${gain(k)}</em>` : ""}</span>`).join("")}</div>
+  <p class="muted small">${h.length > 1 ? `Since ${new Date(first.d + "T12:00").toLocaleDateString()}. One point per day you open the tracker.` : "Your chart starts today. A point is added each day you open the tracker."}</p></section>`;
+}
+
+/* ---------- XP to go ---------- */
+function xpAt(level, skill) {
+  if (skill === "invention") return { 120: 80618654, 99: 36073511 }[level] || 0;
+  let pts = 0; for (let l = 1; l < level; l++) pts += Math.floor(l + 300 * Math.pow(2, l / 7)); return Math.floor(pts / 4);
+}
+const fmtXp = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
 
 /* ---------- player ---------- */
 function levelFromXp(xp) { let pts = 0, l = 1; while (l < 120) { pts += Math.floor(l + 300 * Math.pow(2, l / 7)); if (Math.floor(pts / 4) > xp) break; l++; } return l; }
@@ -205,12 +327,12 @@ function statsHtml() {
   if (!s || Array.isArray(s.skills)) return "";
   const goals = state.goals || {}, master = Object.keys(goals).length;
   const rename = { hitpoints: "constitution", runecraft: "runecrafting" };
-  const skills = Object.entries(s.skills).map(([k, v]) => { const n = rename[k] || k; return { n, level: v.level, goal: goals[n] || 0 }; })
+  const skills = Object.entries(s.skills).map(([k, v]) => { const n = rename[k] || k, goal = goals[n] || 0; return { n, level: v.level, goal, left: goal ? Math.max(0, xpAt(goal, n) - Math.floor(v.fine_xp / 10)) : 0 }; })
     .sort((a, b) => (b.goal - b.level > 0) - (a.goal - a.level > 0) || a.n.localeCompare(b.n));
-  const under = skills.filter(x => x.level < x.goal).length;
+  const under = skills.filter(x => x.level < x.goal).length, xpLeft = skills.reduce((t, x) => t + (x.level < x.goal ? x.left : 0), 0);
   const finished = s.quests.filter(q => q.status === "COMPLETED").length;
-  return `<div class="statline"><div><strong>${finished}</strong><span>of ${s.quests.length} quests</span></div>${s.qp ? `<div><strong>${s.qp}</strong><span>of ${s.qpMax} quest points</span></div>` : ""}${master ? `<div><strong>${under}</strong><span>${under === 1 ? "skill" : "skills"} below your comp target</span></div>` : ""}</div>
-  <div class="skills">${skills.map(x => `<div class="skill ${x.level < x.goal ? "short" : ""}"><span>${x.n[0].toUpperCase() + x.n.slice(1)}</span><b>${x.level}</b>${x.goal ? ` <small>/ ${x.goal}</small><i><em style="width:${Math.min(100, 100 * x.level / x.goal)}%"></em></i>` : ""}</div>`).join("")}</div>`;
+  return `<div class="statline"><div><strong>${finished}</strong><span>of ${s.quests.length} quests</span></div>${s.qp ? `<div><strong>${s.qp}</strong><span>of ${s.qpMax} quest points</span></div>` : ""}${master ? `<div><strong>${under}</strong><span>${under === 1 ? "skill" : "skills"} below your comp target</span></div>` : ""}${xpLeft ? `<div><strong>${fmtXp(xpLeft)}</strong><span>XP to go for Master Skiller</span></div>` : ""}</div>
+  <div class="skills">${skills.map(x => `<div class="skill ${x.level < x.goal ? "short" : ""}"><span>${x.n[0].toUpperCase() + x.n.slice(1)}</span><b>${x.level}</b>${x.goal ? ` <small>/ ${x.goal}</small><i><em style="width:${Math.min(100, 100 * x.level / x.goal)}%"></em></i>${x.level < x.goal && x.left ? `<span class="xpleft">${fmtXp(x.left)} XP to go</span>` : ""}` : ""}</div>`).join("")}</div>`;
 }
 
 /* Comp skill targets come from the wiki's Master Skiller page. */
@@ -268,6 +390,7 @@ function closest(p) {
 }
 function home() {
   const p = playerInfo(), main = progress("comp", p), err = lists.comp && lists.comp.error, near = closest(p);
+  recordHistory(p);
   const capeRing = (k, pct, cls) => `<div class="capering ${cls}" style="--p:${pct}"><img src="${CAPES[k]}" alt="${LISTS[k].name} cape"></div>`;
   return `<section class="hero" data-tone="comp">${capeRing("comp", main.pct, "big")}
   <div class="hero-main"><h1>Completionist cape</h1>
@@ -278,8 +401,10 @@ function home() {
   <div class="minor">${["trim", "mqc"].map(k => { const g = progress(k, p); return `<button class="mini-cape" data-view="${k}" data-tone="${k}">${capeRing(k, g.pct, "")}
     <span><b>${LISTS[k].name}</b><strong>${g.pct}%</strong><span class="muted small">${g.total ? `${g.total - g.done} of ${g.total} left` : "Loading…"}</span></span></button>`; }).join("")}</div>
   <p class="muted small credit">Cape images © Jagex, from the RuneScape Wiki.</p>
-  <div class="duo">
-  <section class="card next"><h2>Closest to done</h2>${near.length ? `<ol class="near">${near.map(n => `<li><button data-goto="${n.key}:${n.r.id}"><span class="nn"><b>${esc(n.r.name)}</b><span class="muted small">${LISTS[n.key].name}${n.r.sub ? " · " + esc(n.r.sub) : ""}</span></span><i class="bar"><i style="width:${100 * n.f}%"></i></i><em>${n.d}/${n.t}</em></button></li>`).join("")}</ol>` : `<p class="muted">Tick parts inside a requirement and the ones you're nearest to finishing show up here.</p>`}</section>
+  ${changesHtml()}
+  <div class="duo plans">${planCard(p)}<section class="card" id="routine">${routineHtml(p)}</section></div>
+  <div class="duo"><div class="stack">
+  <section class="card next"><h2>Closest to done</h2>${near.length ? `<ol class="near">${near.map(n => `<li><button data-goto="${n.key}:${n.r.id}"><span class="nn"><b>${esc(n.r.name)}</b><span class="muted small">${LISTS[n.key].name}${n.r.sub ? " · " + esc(n.r.sub) : ""}</span></span><i class="bar"><i style="width:${100 * n.f}%"></i></i><em>${n.d}/${n.t}</em></button></li>`).join("")}</ol>` : `<p class="muted">Tick parts inside a requirement and the ones you're nearest to finishing show up here.</p>`}</section>${historyHtml()}</div>
   <div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
   <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div></div>
   <details class="tools-drawer"><summary>Import, sync and offline pages</summary><div class="tools-grid">
@@ -299,7 +424,7 @@ function ring(done, total, cls = "") {
 }
 function reqCard(r, p) {
   const m = missing(r, p), done = isDone(r, p), all = partsOf(r), left = all.filter(x => !partDone(r, x, p)).length;
-  const pill = done || !m ? "" : m.count ? `<span class="pill miss">${m.count} missing</span>` : (r.skills.length || r.quests.length) ? `<span class="pill ready">Levels and quests met</span>` : "";
+  const tag = !done && tagFor(r), pill = (tag ? `<span class="pill tag">${tag[1]}</span>` : "") + (done || !m ? "" : m.count ? `<span class="pill miss">${m.count} missing</span>` : (r.skills.length || r.quests.length) ? `<span class="pill ready">Levels and quests met</span>` : "");
   const open = openId === r.id;
   return `<div class="req ${reqStatus(r, p)} ${open ? "open" : ""} ${open && justOpened ? "opening" : ""}" data-req="${r.id}"><input type="checkbox" data-tick="${r.id}" ${done ? "checked" : ""} aria-label="Done: ${esc(r.name)}">
   <button class="req-open" data-open="${r.id}" aria-expanded="${open}"><span class="req-text"><b>${esc(r.name)}</b><span class="muted small">${esc(r.sub)}</span>${pill || (!done && all.length > 1) ? `<span class="pills">${pill}${done || all.length < 2 ? "" : `<span class="pill count">${left} parts left</span>`}</span>` : ""}</span>
@@ -391,7 +516,7 @@ async function search(savedOnly) {
 
 /* ---------- events ---------- */
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-view],[data-wiki],[data-filter],[data-act],[data-tick],[data-part],[data-open],[data-goto]");
+  const t = e.target.closest("[data-view],[data-wiki],[data-filter],[data-act],[data-tick],[data-part],[data-open],[data-goto],[data-plan],[data-routine],[data-plantab]");
   if (!t) return;
   const d = t.dataset;
   if (d.part) {
@@ -406,6 +531,10 @@ document.addEventListener("click", async e => {
   }
   e.preventDefault();
   if (d.open) return openReq(d.open);
+  if (d.plantab) { planTab = d.plantab; $("#plan").outerHTML = planCard(playerInfo()); return; }
+  if (d.plan) { state.planDone = state.planDone || {}; state.planDone[d.plan] = !state.planDone[d.plan]; save(); return render(); }
+  if (d.routine) { state.routine = state.routine || {}; const r = ROUTINE.find(x => x.id === d.routine); state.routine[r.id] = state.routine[r.id] >= lastReset(r.every) ? 0 : Date.now(); save(); $("#routine").innerHTML = routineHtml(playerInfo()); return; }
+  if (d.act === "dismissChanges") { state.changes = null; save(); return render(); }
   if (d.goto) {
     const [key, id] = d.goto.split(":"), r = findReq(id); if (!r) return;
     view = key; filter = "all"; find = ""; openId = id; openCats.add(key + ":" + r.cat); render(); loadSections(r);
@@ -420,7 +549,7 @@ document.addEventListener("click", async e => {
   if (d.act === "showParts") { showDoneParts = !showDoneParts; return redrawReq(t.closest("[data-parts]").dataset.parts); }
   if (d.act === "back") { const prev = history_.pop(); if (prev) openPage(prev, false); }
   if (d.act === "saved") search(true);
-  if (d.act === "refresh") { t.disabled = true; for (const k in LISTS) await loadList(k, true); render(); }
+  if (d.act === "refresh") { t.disabled = true; for (const k in LISTS) await loadList(k, true); checkChanges(); render(); }
   if (d.act === "saveAll") {
     t.disabled = true;
     const titles = [...new Set(Object.values(lists).flatMap(l => (l.items || []).map(r => r.title)))];
@@ -483,6 +612,7 @@ window.addEventListener("hashchange", checkImport);
   await sync();
   render();
   await Promise.all(Object.keys(LISTS).map(k => loadList(k)));
+  checkChanges();
   await applyStart();
   applyPending();
   if (view !== "wiki") render(); else drawNav();
@@ -490,3 +620,6 @@ window.addEventListener("hashchange", checkImport);
   syncPlayer();
   loadGoals();
 })();
+
+/* Keep the routine's countdowns fresh while Home is open. */
+setInterval(() => { const el = $("#routine"); if (el && view === "home") el.innerHTML = routineHtml(playerInfo()); }, 60000);

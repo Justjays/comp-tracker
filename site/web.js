@@ -58,7 +58,7 @@ async function api(url) {
 
 /* ---------- progress: kept in this browser, and on the relay once sync is on ---------- */
 const DEFAULTS = { done: {}, notes: {}, rsn: "Jaybear", player: null, parts: {}, custom: {}, sections: {} };
-const MAPS = ["done", "notes", "parts", "custom", "sections"];
+const MAPS = ["done", "notes", "parts", "custom", "sections", "planDone", "routine", "known"];
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem("ct." + k)); } catch (e) { return null; } },
   set(k, v) { try { v === null ? localStorage.removeItem("ct." + k) : localStorage.setItem("ct." + k, JSON.stringify(v)); } catch (e) {} }
