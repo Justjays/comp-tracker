@@ -156,6 +156,7 @@ async function applyStart() {
   const s = await fetch("/start.json").then(r => r.ok ? r.json() : null).catch(() => null);
   if (!s || state.seeded === s.id || s.rsn.toLowerCase() !== state.rsn.toLowerCase()) return;
   s.done.forEach(id => state.done[id] = true);
+  if (s.ach) { addAch(expandRuns(s.ach)); state.achAt = Date.parse(s.id + "T12:00:00Z"); }
   state.pendingParts = { ...s.bits }; state.seeded = s.id;
   applyPending(); save();
 }

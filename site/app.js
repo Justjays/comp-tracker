@@ -116,7 +116,7 @@ function partsOf(r) {
   return all;
 }
 function partDone(r, x, p) {
-  if (state.done[r.id] || state.parts[r.id + "|" + x.label]) return true;
+  if (state.done[r.id] || state.parts[r.id + "|" + x.label] || ach().names.has(normName(x.label))) return true;
   if (!p) return false;
   if (x.quest) return p.quests[x.quest.toLowerCase()] === true;
   return !!(x.skill && p.levels[x.skill[0].toLowerCase()] >= x.skill[1]);
@@ -293,8 +293,31 @@ function missing(r, p) {
   const quests = r.quests.filter(q => p.quests[q.toLowerCase()] === false);
   return { skills, quests, count: skills.length + quests.length };
 }
+/* ---------- every achievement the wiki marked as done (from List of achievements) ---------- */
+const expandRuns = s => (s || "").split(",").filter(Boolean).flatMap(x => { const [a, b] = x.split("-").map(Number); return b ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [a]; });
+const toRuns = ids => { const v = [...new Set(ids)].sort((a, b) => a - b), out = []; for (let i = 0; i < v.length; i++) { let j = i; while (v[j + 1] === v[j] + 1) j++; out.push(i === j ? "" + v[i] : v[i] + "-" + v[j]); i = j; } return out.join(","); };
+let achMemo = { key: null, ids: new Set(), names: new Set() }, achNameMap = null;
+function ach() {
+  if (achMemo.key !== state.ach + "|" + !!achNameMap) {
+    const ids = new Set(expandRuns(state.ach));
+    achMemo = { key: state.ach + "|" + !!achNameMap, ids, names: new Set(achNameMap ? [...ids].map(i => achNameMap[i]).filter(Boolean) : []) };
+  }
+  return achMemo;
+}
+const normName = s => s.toLowerCase().replace(/\s*\(achievement\)$/, "").replace(/\s+/g, " ").trim();
+function addAch(ids) { const before = ach().ids.size; state.ach = toRuns([...ach().ids, ...ids.map(Number)]); state.achAt = Date.now(); return ach().ids.size - before; }
+/* Achievement names come from the wiki's public data, cached for a week. */
+async function loadAchNames() {
+  try { const c = JSON.parse(localStorage.getItem("ct.achNames") || "null"); if (c && Date.now() - c.at < 7 * 864e5) { achNameMap = c.map; return; } } catch (e) {}
+  try {
+    const q = "bucket('achievement').select('id','name').limit(10000).run()";
+    const got = await fetch("https://runescape.wiki/api.php?action=bucket&format=json&origin=*&query=" + encodeURIComponent(q)).then(r => r.json());
+    const map = {}; got.bucket.forEach(x => { map[x.id] = normName(x.name); });
+    achNameMap = map; try { localStorage.setItem("ct.achNames", JSON.stringify({ at: Date.now(), map })); } catch (e) {}
+  } catch (e) { console.warn("Couldn't load achievement names", e); }
+}
 function isDone(r, p) {
-  if (state.done[r.id]) return true;
+  if (state.done[r.id] || ach().ids.has(+r.id)) return true;
   if (r.name === "Quest Cape") return !!(p && p.allQuests);
   const nested = r.name === "Master Quest Cape" ? "mqc" : r.name === "Completionist Cape" ? "comp" : null;
   const items = nested && lists[nested] && lists[nested].items;
@@ -316,11 +339,12 @@ async function syncPlayer() {
 function importCode(code) {
   if (!/^COMP:\d+(,\d+)*(;\d+=[01]+(,\d+=[01]+)*)?$/.test(code)) return "That isn't an import code. It starts with COMP:";
   const [ids, partCode] = code.slice(5).split(";");
-  const added = new Set(ids.split(",").filter(id => !state.done[id]));
-  added.forEach(id => state.done[id] = true);
+  const list = ids.split(","), wasDone = new Set(Object.keys(lists).flatMap(k => (lists[k].items || []).filter(r => isDone(r, playerInfo())).map(r => r.id)));
+  const newAch = addAch(list);
+  const added = new Set(Object.keys(lists).flatMap(k => (lists[k].items || []).filter(r => !wasDone.has(r.id) && isDone(r, playerInfo())).map(r => r.id)));
   if (partCode) { state.pendingParts = Object.fromEntries(partCode.split(",").map(x => x.split("="))); applyPending(); }
   save(); render();
-  return added.size ? `Ticked ${added.size} new achievements.` : "Up to date. Nothing new to tick.";
+  return added.size || newAch ? `Imported ${newAch} new achievements. ${added.size} cape requirements are now complete.` : "Up to date. Nothing new to tick.";
 }
 function statsHtml() {
   const s = state.player;
@@ -401,6 +425,8 @@ function home() {
   <div class="minor">${["trim", "mqc"].map(k => { const g = progress(k, p); return `<button class="mini-cape" data-view="${k}" data-tone="${k}">${capeRing(k, g.pct, "")}
     <span><b>${LISTS[k].name}</b><strong>${g.pct}%</strong><span class="muted small">${g.total ? `${g.total - g.done} of ${g.total} left` : "Loading…"}</span></span></button>`; }).join("")}</div>
   <p class="muted small credit">Cape images © Jagex, from the RuneScape Wiki.</p>
+  <section class="achstrip"><div><b>${ach().ids.size ? `${ach().ids.size.toLocaleString()} achievements imported` : "No achievements imported yet"}</b><span class="muted small">${state.achAt ? `Last updated ${new Date(state.achAt).toLocaleDateString()}. ` : ""}To update: open the List of achievements, press Look up, then click your “Send to tracker” bookmark.</span><span class="small" id="achMsg"></span></div>
+  <div class="row"><a class="btn primary" href="https://runescape.wiki/w/List_of_achievements" target="_blank" rel="noopener noreferrer">Open List of achievements</a><button class="btn" data-act="bookmark">Get the bookmark</button></div></section>
   ${changesHtml()}
   <div class="duo plans">${planCard(p)}<section class="card" id="routine">${routineHtml(p)}</section></div>
   <div class="duo"><div class="stack">
@@ -409,7 +435,7 @@ function home() {
   <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div></div>
   <details class="tools-drawer"><summary>Import, sync and offline pages</summary><div class="tools-grid">
   <div class="card import"><h2>Import completed achievements</h2>
-  <p class="muted small">Jagex doesn't share achievements. Open a wiki list, press Look up, then click your “Send to tracker” bookmark.</p>
+  <p class="muted small">Jagex doesn't share achievements. Open the wiki's <a href="https://runescape.wiki/w/List_of_achievements" target="_blank" rel="noopener noreferrer">List of achievements</a>, press Look up, then click your “Send to tracker” bookmark. That one page updates all three capes and every checklist step that is an achievement.</p>
   <form class="row" id="importForm"><input type="text" id="code" placeholder="Paste code here" aria-label="Import code"><button class="btn primary">Import</button><button class="btn" type="button" data-act="bookmark">Get the bookmark</button></form>
   <p class="small">Wiki lists: ${Object.values(LISTS).map(l => `<a href="https://runescape.wiki/w/${encodeURIComponent(l.page.replace(/ /g, "_"))}" target="_blank" rel="noopener noreferrer">${l.name}</a>`).join(", ")}</p><p class="muted small" id="importMsg"></p></div>
   ${syncCard()}
@@ -545,7 +571,8 @@ document.addEventListener("click", async e => {
   if (d.wiki) { openId = null; return openPage(d.wiki); }
   if (d.view) { view = d.view; find = ""; render(); scrollTo(0, 0); }
   if (d.filter) { filter = d.filter; render(); }
-  if (d.act === "bookmark") navigator.clipboard.writeText(BOOKMARK).then(() => $("#importMsg").textContent = "Copied. Make a new bookmark and paste this as its address.", () => prompt("Copy this as the bookmark address", BOOKMARK));
+  if (d.act === "bookmark") { const say = m => document.querySelectorAll("#importMsg,#achMsg").forEach(el => el.textContent = m);
+    navigator.clipboard.writeText(BOOKMARK).then(() => say("Copied. Make a new bookmark called “Send to tracker” and paste this as its address, replacing any older one."), () => prompt("Copy this, then make a bookmark with it as the address", BOOKMARK)); return; }
   if (d.act === "showParts") { showDoneParts = !showDoneParts; return redrawReq(t.closest("[data-parts]").dataset.parts); }
   if (d.act === "back") { const prev = history_.pop(); if (prev) openPage(prev, false); }
   if (d.act === "saved") search(true);
@@ -611,7 +638,7 @@ window.addEventListener("hashchange", checkImport);
   render();
   await sync();
   render();
-  await Promise.all(Object.keys(LISTS).map(k => loadList(k)));
+  await Promise.all([...Object.keys(LISTS).map(k => loadList(k)), loadAchNames()]);
   checkChanges();
   await applyStart();
   applyPending();

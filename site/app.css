@@ -509,3 +509,6 @@ button[data-goto].pl::after{content:"";flex:none;align-self:center;width:.45rem;
 .cat>summary .ring{width:2.8rem} .cat>summary .ring b{font-size:.72rem}
 .cat-text h2{font-size:1rem}
 @media(max-width:640px){.req-body{padding:0 .7rem .8rem .8rem}}
+.achstrip{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.9rem 1.2rem;margin:0 0 1rem;border:1px solid var(--line);border-radius:14px;background:#121213}
+.achstrip>div:first-child{display:flex;flex-direction:column;min-width:14rem;flex:1}
+.achstrip a.btn{text-decoration:none;display:inline-flex;align-items:center}
