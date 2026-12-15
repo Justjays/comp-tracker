@@ -512,3 +512,23 @@ button[data-goto].pl::after{content:"";flex:none;align-self:center;width:.45rem;
 .achstrip{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.9rem 1.2rem;margin:0 0 1rem;border:1px solid var(--line);border-radius:14px;background:#121213}
 .achstrip>div:first-child{display:flex;flex-direction:column;min-width:14rem;flex:1}
 .achstrip a.btn{text-decoration:none;display:inline-flex;align-items:center}
+
+/* ===== Quest path and finish line ===== */
+.qpath{list-style:none;margin:0 0 .8rem;padding:0;display:grid;gap:.3rem;counter-reset:none}
+.qpath li{display:flex;align-items:stretch;gap:.6rem}
+.qn{flex:none;width:1.7rem;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:.85rem;color:var(--muted);border-right:1px solid var(--line)}
+.qbtn{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;flex-direction:column;padding:.55rem .75rem;border-radius:10px;background:#18181a;border:1px solid transparent}
+.qbtn:hover{border-color:#3a3a3d;background:#1c1c1e} .qbtn:focus-visible{outline:2px solid var(--gold)}
+.qbtn b{font-weight:600}
+.qs{font-size:.82rem;font-weight:600}
+.qs-go{color:var(--green)} .qs-wait{color:#e3a86b}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem 1rem;align-items:center;padding:.8rem 0;border-top:1px solid var(--line)}
+.frow:first-of-type{border-top:0;padding-top:0}
+.fhead{display:flex;flex-direction:column}
+.fdate{display:flex;flex-direction:column;gap:.15rem}
+.fdate input{font:inherit;color:var(--ink);background:#111;border:1px solid #2e2e2e;border-radius:8px;padding:.4rem .6rem;color-scheme:dark}
+.fdate input:focus{border-color:var(--gold);outline:none}
+.fverdict{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.25rem .6rem;align-items:baseline;font-size:.95rem}
+.qs{white-space:nowrap}
+.plan .seg{grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr))}
+.plan .seg button{white-space:nowrap}

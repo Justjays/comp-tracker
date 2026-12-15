@@ -252,10 +252,10 @@ function changesHtml() {
 function recordHistory(p) {
   if (!["comp", "trim", "mqc"].every(k => lists[k] && lists[k].items)) return;
   const day = new Date().toLocaleDateString("en-CA"), pt = { d: day };
-  for (const k of ["comp", "trim", "mqc"]) { const g = progress(k, p); pt[k] = Math.round(1000 * g.done / g.total) / 10; }
+  for (const k of ["comp", "trim", "mqc"]) { const g = progress(k, p); pt[k] = Math.round(1000 * g.done / g.total) / 10; pt[k + "N"] = g.done; }
   const h = state.history = (state.history || []).filter(x => x.d !== day);
   const last = h[h.length - 1]; h.push(pt); if (h.length > 365) h.splice(0, h.length - 365);
-  if (!last || last.comp !== pt.comp || last.trim !== pt.trim || last.mqc !== pt.mqc) save();
+  if (!last || last.comp !== pt.comp || last.trim !== pt.trim || last.mqc !== pt.mqc || last.compN !== pt.compN) save();
 }
 function historyHtml() {
   const h = state.history || [], lines = [["comp", "#d9b45a"], ["trim", "#e07a5f"], ["mqc", "#a9b4c2"]];
@@ -268,6 +268,83 @@ function historyHtml() {
   ${lines.map(([k, c]) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${h.map((x, i) => `${X(i)},${Y(x[k])}`).join(" ")}"/><circle cx="${X(h.length - 1)}" cy="${Y(last[k])}" r="4" fill="${c}"/>`).join("")}</svg>
   <div class="legendrow">${lines.map(([k, c]) => `<span><i style="background:${c}"></i>${LISTS[k].name} ${last[k]}%${h.length > 1 ? ` <em class="${gain(k) > 0 ? "up" : ""}">${gain(k) > 0 ? "+" : ""}${gain(k)}</em>` : ""}</span>`).join("")}</div>
   <p class="muted small">${h.length > 1 ? `Since ${new Date(first.d + "T12:00").toLocaleDateString()}. One point per day you open the tracker.` : "Your chart starts today. A point is added each day you open the tracker."}</p></section>`;
+}
+
+/* ---------- quest path: remaining quests in an order you can do them ---------- */
+const questReqs = {};   // title -> { quests: [direct prerequisite titles], skills: [[skill, level]] }, read from each quest's wiki page
+async function loadQuestReqs(titles) {
+  const todo = titles.filter(t => !questReqs[t]);
+  for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async t => {
+    const got = await api("/api/page?age=2592000&title=" + encodeURIComponent(t)).catch(() => null);
+    if (!got || got.error) { questReqs[t] = { quests: [], skills: [], missing: true }; return; }
+    const d = parseDoc(got.html), root = d.querySelector(".questreq li");
+    const kids = root ? [...root.querySelectorAll(":scope > ul > li")].map(li => li.querySelector(":scope > a")).filter(Boolean).map(a => a.textContent.trim()) : [];
+    const box = d.querySelector(".questreq") ? d.querySelector(".questreq").closest("td,div") || d : d;
+    const skills = [...box.querySelectorAll("[data-skill][data-level]")].map(x => [x.dataset.skill, +x.dataset.level]);
+    questReqs[t] = { quests: kids, skills };
+  }));
+}
+let questsLoading = false;
+function remainingQuests() { return state.player && !Array.isArray(state.player.skills) ? state.player.quests.filter(q => q.status !== "COMPLETED") : []; }
+function questOrder(p) {
+  const left = remainingQuests(), byName = new Map(left.map(q => [lower(q.title), q]));
+  const need = q => (questReqs[q.title] || { quests: [] }).quests.filter(n => byName.has(lower(n))).map(n => byName.get(lower(n)));
+  const unlocks = new Map(left.map(q => [q.title, 0]));
+  const count = (q, seen = new Set()) => { left.forEach(o => { if (!seen.has(o.title) && need(o).includes(q)) { seen.add(o.title); count(o, seen); } }); return seen.size; };
+  left.forEach(q => unlocks.set(q.title, count(q)));
+  const placed = new Set(), out = [];
+  while (out.length < left.length) {
+    const ready = left.filter(q => !placed.has(q.title) && need(q).every(x => placed.has(x.title)));
+    const pool = ready.length ? ready : left.filter(q => !placed.has(q.title));   // a loop in the wiki data: take the rest as they are
+    pool.sort((a, b) => (b.status === "STARTED") - (a.status === "STARTED") || (b.eligible === true) - (a.eligible === true) || unlocks.get(b.title) - unlocks.get(a.title) || a.title.localeCompare(b.title));
+    const q = pool[0]; placed.add(q.title);
+    const r = questReqs[q.title] || { skills: [] };
+    out.push({ q, before: need(q), unlocks: unlocks.get(q.title), short: r.skills.filter(([s, l]) => p && (lower(s) === "quest points" ? (state.player.qp || 0) : (p.levels[lower(s)] || 0)) < l) });
+  }
+  return out;
+}
+let questsAll = false;
+function questPathHtml(p) {
+  const left = remainingQuests();
+  if (!state.player) return "";
+  if (!left.length) return `<section class="card quests"><h2>Quest path</h2><p class="muted">Every quest is complete.</p></section>`;
+  const unknown = left.map(q => q.title).filter(t => !questReqs[t]);
+  if (unknown.length && !questsLoading) { questsLoading = true; loadQuestReqs(unknown).then(() => { questsLoading = false; const el = $("#questpath"); if (el) el.outerHTML = questPathHtml(playerInfo()); }); }
+  const order = questOrder(p), shown = questsAll ? order : order.slice(0, 8);
+  const status = o => o.q.status === "STARTED" ? ["go", "In progress"] : o.before.length ? ["wait", `After ${o.before.map(x => x.title).join(", ")}`] : o.short.length ? ["wait", `Needs ${o.short.map(([s, l]) => `${l} ${s}`).join(", ")}`] : o.q.eligible ? ["go", "Ready to start"] : ["wait", "Check the requirements"];
+  return `<section class="card quests" id="questpath"><h2>Quest path</h2>
+  <p class="muted small">${left.length} quests left, in an order that respects each quest's prerequisites. Quests that unlock others come first.${unknown.length ? " Reading quest requirements from the wiki…" : ""}</p>
+  <ol class="qpath">${shown.map((o, i) => { const [cls, text] = status(o); return `<li><span class="qn">${i + 1}</span><button class="qbtn" data-wiki="${esc(o.q.title)}"><b>${esc(o.q.title)}</b><span class="qs qs-${cls}">${esc(text)}</span>${o.unlocks ? `<span class="muted small">Unlocks ${o.unlocks} more</span>` : ""}</button></li>`; }).join("")}</ol>
+  ${order.length > 8 ? `<button class="btn small" data-act="questsAll">${questsAll ? "Show fewer" : `Show all ${order.length}`}</button>` : ""}</section>`;
+}
+
+/* ---------- finish date and pace ---------- */
+function paceFor(key, p) {
+  const g = progress(key, p), date = (state.goals2 || {})[key], h = (state.history || []).filter(x => x[key + "N"] !== undefined);
+  const left = g.total - g.done, out = { g, date, left };
+  if (h.length >= 2) {
+    const first = h.find(x => (Date.parse(h[h.length - 1].d) - Date.parse(x.d)) / 864e5 <= 28) || h[0], last = h[h.length - 1];
+    const days = (Date.parse(last.d) - Date.parse(first.d)) / 864e5;
+    if (days >= 3) out.perWeek = (last[key + "N"] - first[key + "N"]) / days * 7;
+  }
+  if (date) { const weeks = Math.max((Date.parse(date + "T23:59") - Date.now()) / 6048e5, 0.01); out.need = left / weeks; out.weeks = weeks; }
+  if (out.perWeek > 0) out.eta = new Date(Date.now() + left / out.perWeek * 6048e5);
+  return out;
+}
+const perWeek = n => n >= 10 ? `${Math.round(n)} a week` : n >= 0.95 ? `${Math.round(n * 10) / 10} a week` : n > 0 ? `1 every ${Math.round(1 / n)} weeks` : "none so far";
+function finishHtml(p) {
+  if (!lists.comp || !lists.comp.items) return "";
+  const row = key => {
+    const s = paceFor(key, p);
+    let verdict = "";
+    if (!s.left) verdict = `<span class="qs qs-go">Complete</span>`;
+    else if (s.date && s.weeks <= 0.01) verdict = `<span class="qs qs-wait">That date has passed. Pick a new one.</span>`;
+    else if (s.date) verdict = `<span>You need ${perWeek(s.need)}${s.perWeek !== undefined ? `, and you're doing ${perWeek(s.perWeek)}` : ""}.</span> ${s.perWeek === undefined ? `<span class="muted small">Your pace shows after a few days of progress.</span>` : s.perWeek >= s.need ? `<span class="qs qs-go">On pace</span>` : `<span class="qs qs-wait">Behind${s.eta ? `: at this rate, ${s.eta.toLocaleDateString(undefined, { month: "short", year: "numeric" })}` : ""}</span>`}`;
+    else verdict = `<span class="muted small">${s.perWeek > 0 ? `At your current pace: ${s.eta.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}.` : "Pick a date to see the pace you need."}</span>`;
+    return `<div class="frow"><div class="fhead"><b>${LISTS[key].name}</b><span class="muted small">${s.left} left</span></div>
+    <label class="fdate"><span class="muted small">Finish by</span><input type="date" data-goal="${key}" value="${s.date || ""}" min="${new Date().toLocaleDateString("en-CA")}"></label><div class="fverdict">${verdict}</div></div>`;
+  };
+  return `<section class="card finish"><h2>Finish line</h2>${row("comp")}${row("trim")}</section>`;
 }
 
 /* ---------- XP to go ---------- */
@@ -430,9 +507,9 @@ function home() {
   ${changesHtml()}
   <div class="duo plans">${planCard(p)}<section class="card" id="routine">${routineHtml(p)}</section></div>
   <div class="duo"><div class="stack">
-  <section class="card next"><h2>Closest to done</h2>${near.length ? `<ol class="near">${near.map(n => `<li><button data-goto="${n.key}:${n.r.id}"><span class="nn"><b>${esc(n.r.name)}</b><span class="muted small">${LISTS[n.key].name}${n.r.sub ? " · " + esc(n.r.sub) : ""}</span></span><i class="bar"><i style="width:${100 * n.f}%"></i></i><em>${n.d}/${n.t}</em></button></li>`).join("")}</ol>` : `<p class="muted">Tick parts inside a requirement and the ones you're nearest to finishing show up here.</p>`}</section>${historyHtml()}</div>
-  <div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
-  <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div></div>
+  <section class="card next"><h2>Closest to done</h2>${near.length ? `<ol class="near">${near.map(n => `<li><button data-goto="${n.key}:${n.r.id}"><span class="nn"><b>${esc(n.r.name)}</b><span class="muted small">${LISTS[n.key].name}${n.r.sub ? " · " + esc(n.r.sub) : ""}</span></span><i class="bar"><i style="width:${100 * n.f}%"></i></i><em>${n.d}/${n.t}</em></button></li>`).join("")}</ol>` : `<p class="muted">Tick parts inside a requirement and the ones you're nearest to finishing show up here.</p>`}</section>${questPathHtml(p)}</div>
+  <div class="stack">${finishHtml(p)}${historyHtml()}<div class="card" data-tone="char"><h2>Your character</h2><form class="row" id="playerForm"><input type="text" id="rsn" value="${esc(state.rsn)}" maxlength="12" aria-label="RuneScape name"><button class="btn primary">Sync</button></form>
+  <p class="muted small" id="playerMsg">${esc(syncNote) || (p ? `Synced ${new Date(state.player.at).toLocaleTimeString()}. Syncs every time you open the app.` : "Pulls your skill levels and quests from Jagex.")}</p>${statsHtml()}</div></div></div>
   <details class="tools-drawer"><summary>Import, sync and offline pages</summary><div class="tools-grid">
   <div class="card import"><h2>Import completed achievements</h2>
   <p class="muted small">Jagex doesn't share achievements. Open the wiki's <a href="https://runescape.wiki/w/List_of_achievements" target="_blank" rel="noopener noreferrer">List of achievements</a>, press Look up, then click your “Send to tracker” bookmark. That one page updates all three capes and every checklist step that is an achievement.</p>
@@ -560,6 +637,7 @@ document.addEventListener("click", async e => {
   if (d.plantab) { planTab = d.plantab; $("#plan").outerHTML = planCard(playerInfo()); return; }
   if (d.plan) { state.planDone = state.planDone || {}; state.planDone[d.plan] = !state.planDone[d.plan]; save(); return render(); }
   if (d.routine) { state.routine = state.routine || {}; const r = ROUTINE.find(x => x.id === d.routine); state.routine[r.id] = state.routine[r.id] >= lastReset(r.every) ? 0 : Date.now(); save(); $("#routine").innerHTML = routineHtml(playerInfo()); return; }
+  if (d.act === "questsAll") { questsAll = !questsAll; $("#questpath").outerHTML = questPathHtml(playerInfo()); return; }
   if (d.act === "dismissChanges") { state.changes = null; save(); return render(); }
   if (d.goto) {
     const [key, id] = d.goto.split(":"), r = findReq(id); if (!r) return;
@@ -602,6 +680,11 @@ document.addEventListener("submit", async e => {
     $("#importMsg").textContent = message; return;
   }
   if (e.target.id === "playerForm") { state.rsn = $("#rsn").value.trim(); return syncPlayer(); }
+});
+document.addEventListener("change", e => {
+  const k = e.target.dataset && e.target.dataset.goal; if (!k) return;
+  state.goals2 = { ...(state.goals2 || {}), [k]: e.target.value || null }; save();
+  const el = document.querySelector(".finish"); if (el) el.outerHTML = finishHtml(playerInfo());
 });
 document.addEventListener("input", e => {
   if (e.target.id === "find") { find = e.target.value; $("#cards").innerHTML = listCards(view); }
